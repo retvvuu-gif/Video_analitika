@@ -2,19 +2,23 @@ import { createVuetify } from 'vuetify'
 import { aliases, mdi } from 'vuetify/iconsets/mdi'
 import { ru } from 'vuetify/locale'
 
-const lightAnalyticsTheme = {
+const minimalAnalyticsTheme = {
   dark: false,
   colors: {
-    background: '#F4F6FA',
+    background: '#F2F3F4',
     surface: '#FFFFFF',
-    'surface-variant': '#EEF2F7',
-    primary: '#2563EB',
-    'primary-darken-1': '#1D4ED8',
-    secondary: '#475569',
+    'surface-variant': '#EAECEF',
+    'on-background': '#111214',
+    'on-surface': '#111214',
+    'on-surface-variant': '#4B5563',
+    primary: '#111214',
+    'primary-darken-1': '#23262B',
+    accent: '#0F766E',
+    secondary: '#4B5563',
     success: '#166534',
-    warning: '#D97706',
-    error: '#DC2626',
-    info: '#0891B2',
+    warning: '#92400E',
+    error: '#991B1B',
+    info: '#0F766E',
   },
 }
 
@@ -32,33 +36,61 @@ export default defineNuxtPlugin((nuxtApp) => {
       sets: { mdi },
     },
     theme: {
-      defaultTheme: 'lightAnalyticsTheme',
+      defaultTheme: 'minimalAnalyticsTheme',
       themes: {
-        lightAnalyticsTheme,
+        minimalAnalyticsTheme,
       },
     },
     defaults: {
+      VAppBar: {
+        flat: true,
+        elevation: 0,
+        height: 68,
+      },
+      VNavigationDrawer: {
+        elevation: 0,
+      },
       VCard: {
         elevation: 0,
-        rounded: 'lg',
+        rounded: 'xl',
       },
       VBtn: {
-        rounded: 'lg',
-        style: 'text-transform: none; letter-spacing: 0;',
+        elevation: 0,
+        rounded: 'pill',
+        style: 'text-transform: none; letter-spacing: -0.01em; font-weight: 500;',
+      },
+      VBtnToggle: {
+        rounded: 'pill',
+        density: 'compact',
+        divided: false,
+      },
+      VChip: {
+        rounded: 'pill',
       },
       VAlert: {
         rounded: 'lg',
-      },
-      VChip: {
-        rounded: 'lg',
+        variant: 'tonal',
       },
       VTextField: {
         variant: 'outlined',
-        density: 'comfortable',
+        density: 'compact',
+        rounded: 'lg',
+        color: 'primary',
       },
       VSelect: {
         variant: 'outlined',
-        density: 'comfortable',
+        density: 'compact',
+        rounded: 'lg',
+        color: 'primary',
+      },
+      VSlider: {
+        color: 'accent',
+      },
+      VSwitch: {
+        color: 'accent',
+      },
+      VProgressLinear: {
+        color: 'accent',
       },
     },
   })

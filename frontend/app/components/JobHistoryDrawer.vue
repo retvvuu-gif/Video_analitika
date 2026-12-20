@@ -20,6 +20,21 @@ const emit = defineEmits(['update:modelValue'])
 const store = useAnalyticsStore()
 const jobPendingDelete = ref(null)
 
+function getStatusChipClass(status) {
+  switch (status) {
+    case 'completed':
+      return 'status-chip--success'
+    case 'processing':
+      return 'status-chip--warning'
+    case 'failed':
+      return 'status-chip--error'
+    case 'queued':
+      return 'status-chip--info'
+    default:
+      return 'status-chip--neutral'
+  }
+}
+
 function askDelete(job) {
   jobPendingDelete.value = job
 }
@@ -39,8 +54,7 @@ function handleSelectJob(jobId) {
 <template>
   <v-navigation-drawer
     :model-value="props.modelValue"
-    width="320"
-    color="surface"
+    width="312"
     class="history-drawer"
     @update:model-value="emit('update:modelValue', $event)"
   >
@@ -48,7 +62,7 @@ function handleSelectJob(jobId) {
       <div class="d-flex align-center justify-space-between mb-3">
         <div class="d-flex align-center ga-2">
           <span class="section-title">История задач</span>
-          <v-chip size="x-small" color="primary" variant="tonal" class="tabular-nums">
+          <v-chip size="small" variant="flat" class="status-chip--neutral mono-text history-count-chip">
             {{ store.jobs.length }}
           </v-chip>
         </div>
@@ -65,11 +79,10 @@ function handleSelectJob(jobId) {
       </div>
 
       <v-btn
-        block
-        color="primary"
-        variant="flat"
+        variant="outlined"
+        height="44"
+        class="w-100 new-analysis-btn mb-4"
         prepend-icon="mdi-plus"
-        class="mb-4"
         @click="store.openSetup()"
       >
         Новый анализ
@@ -87,14 +100,14 @@ function handleSelectJob(jobId) {
 
       <div class="flex-grow-1 overflow-y-auto pr-1">
         <div v-if="store.jobsLoading && store.jobs.length === 0" class="py-6 text-center">
-          <v-progress-circular indeterminate color="primary" size="28" />
+          <v-progress-circular indeterminate color="accent" size="28" />
         </div>
 
         <div
           v-else-if="store.jobs.length === 0"
           class="analytics-subcard pa-5 text-center muted-text text-caption"
         >
-          <v-icon size="32" color="secondary" class="mb-2">mdi-history</v-icon>
+          <v-icon size="28" color="secondary" class="mb-2">mdi-history</v-icon>
           <div>История пока пуста. Запустите первый анализ видео.</div>
         </div>
 
@@ -127,10 +140,9 @@ function handleSelectJob(jobId) {
             <div class="d-flex align-center flex-wrap ga-1 mb-2">
               <v-chip
                 size="small"
-                :color="getJobStatusMeta(item.status).color"
-                variant="tonal"
+                variant="flat"
                 class="status-chip"
-                :class="{ 'status-chip--success': getJobStatusMeta(item.status).color === 'success' }"
+                :class="getStatusChipClass(item.status)"
               >
                 {{ getJobStatusMeta(item.status).label }}
                 <template v-if="item.status === 'processing'">
@@ -138,11 +150,11 @@ function handleSelectJob(jobId) {
                 </template>
               </v-chip>
 
-              <v-chip v-if="item.is_demo" size="x-small" color="primary" variant="outlined">
+              <v-chip v-if="item.is_demo" size="x-small" variant="flat" class="meta-pill">
                 Демо
               </v-chip>
 
-              <v-chip v-if="item.roi_type" size="x-small" variant="outlined" color="secondary">
+              <v-chip v-if="item.roi_type" size="x-small" variant="flat" class="meta-pill">
                 {{ getRoiTypeLabel(item.roi_type) }}
               </v-chip>
             </div>
@@ -151,19 +163,20 @@ function handleSelectJob(jobId) {
               v-if="item.status === 'queued' || item.status === 'processing'"
               :model-value="item.progress ?? 0"
               :indeterminate="item.status === 'queued' && !item.progress"
-              color="primary"
-              height="4"
-              rounded
+              color="accent"
+              bg-color="#E6F4F1"
+              height="3"
+              rounded="pill"
               class="mb-2"
             />
 
             <div
               v-if="item.status === 'completed'"
-              class="d-flex flex-wrap ga-2 text-caption muted-text tabular-nums mb-1"
+              class="d-flex flex-wrap ga-x-3 ga-y-1 text-caption secondary-text mono-text mb-1"
             >
               <span>Кадры: {{ formatNumber(item.total_frame_detections) }}</span>
               <span>
-                · Треки:
+                Треки:
                 {{
                   item.total_unique_tracks !== null
                     ? formatNumber(item.total_unique_tracks)
@@ -171,7 +184,7 @@ function handleSelectJob(jobId) {
                 }}
               </span>
               <span v-if="item.roi_unique_count !== null">
-                · ROI: {{ formatNumber(item.roi_unique_count) }}
+                ROI: {{ formatNumber(item.roi_unique_count) }}
               </span>
             </div>
 
@@ -183,7 +196,7 @@ function handleSelectJob(jobId) {
               {{ item.error_message }}
             </div>
 
-            <div class="text-caption muted-text tabular-nums">
+            <div class="text-caption muted-text mono-text">
               {{ formatDateTime(item.created_at) }}
             </div>
           </div>
@@ -192,14 +205,18 @@ function handleSelectJob(jobId) {
     </div>
 
     <!-- Подтверждение удаления -->
-    <v-dialog :model-value="Boolean(jobPendingDelete)" max-width="420" @update:model-value="!$event && (jobPendingDelete = null)">
-      <v-card class="pa-5">
-        <div class="text-h6 font-weight-semibold mb-2">Удалить задачу?</div>
-        <div class="text-body-2 muted-text mb-5">
+    <v-dialog
+      :model-value="Boolean(jobPendingDelete)"
+      max-width="420"
+      @update:model-value="!$event && (jobPendingDelete = null)"
+    >
+      <v-card class="analytics-card pa-6">
+        <div class="section-title mb-2">Удалить задачу?</div>
+        <div class="text-body-2 secondary-text mb-5">
           Задача для файла «{{ jobPendingDelete?.filename }}», размеченное видео и её статистика будут удалены без возможности восстановления.
         </div>
         <div class="d-flex justify-end ga-2">
-          <v-btn variant="text" color="secondary" @click="jobPendingDelete = null">
+          <v-btn class="outline-btn" @click="jobPendingDelete = null">
             Отмена
           </v-btn>
           <v-btn color="error" variant="flat" @click="confirmDelete">
@@ -212,11 +229,29 @@ function handleSelectJob(jobId) {
 </template>
 
 <style scoped>
-.history-drawer {
-  border-right: 1px solid #e2e8f0 !important;
-}
-
 .cursor-pointer {
   cursor: pointer;
+}
+
+.history-count-chip {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  min-height: 22px !important;
+  padding-inline: 8px !important;
+}
+
+.new-analysis-btn {
+  flex: 0 0 auto !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  background-color: #FFFFFF !important;
+  border: 1px solid var(--va-border-dark) !important;
+  color: var(--va-text-primary) !important;
+  font-weight: 600 !important;
+}
+
+.new-analysis-btn:hover {
+  background-color: var(--va-bg-subtle) !important;
 }
 </style>

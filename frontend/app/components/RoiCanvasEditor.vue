@@ -42,6 +42,16 @@ const modeHint = computed(() => {
   return ''
 })
 
+const canvasStatusBadge = computed(() => {
+  if (store.roiMode === 'line') {
+    return `Линия · ${store.roiPoints.length}/2`
+  }
+  if (store.roiMode === 'zone') {
+    return `Зона · ${store.roiPoints.length}/12${store.roiClosed ? ' · замкнута' : ''}`
+  }
+  return 'Полный кадр'
+})
+
 function loadPreviewImage(url) {
   imageError.value = null
   if (!url) {
@@ -102,11 +112,10 @@ function drawCanvas() {
   ctx.scale(dpr, dpr)
   ctx.clearRect(0, 0, cssWidth, cssHeight)
 
-  // Background preview frame
   if (imageObj.value) {
     ctx.drawImage(imageObj.value, 0, 0, cssWidth, cssHeight)
   } else {
-    ctx.fillStyle = '#0F172A'
+    ctx.fillStyle = '#111214'
     ctx.fillRect(0, 0, cssWidth, cssHeight)
   }
 
@@ -115,7 +124,6 @@ function drawCanvas() {
     y: pt.y * cssHeight,
   }))
 
-  // Draw ROI shapes
   if (store.roiMode === 'line' && pts.length > 0) {
     drawLineOverlay(ctx, pts, cssWidth, cssHeight)
   } else if (store.roiMode === 'zone' && pts.length > 0) {
@@ -129,14 +137,14 @@ function drawPointMarker(ctx, x, y, index, highlight = false) {
   ctx.save()
   ctx.beginPath()
   ctx.arc(x, y, highlight ? 11 : 9, 0, Math.PI * 2)
-  ctx.fillStyle = highlight ? '#16A34A' : '#2563EB'
+  ctx.fillStyle = highlight ? '#16A34A' : '#111214'
   ctx.fill()
   ctx.lineWidth = 2.5
   ctx.strokeStyle = '#FFFFFF'
   ctx.stroke()
 
   ctx.fillStyle = '#FFFFFF'
-  ctx.font = 'bold 10px Inter, Segoe UI, sans-serif'
+  ctx.font = '600 10px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(String(index + 1), x, y + 0.5)
@@ -146,18 +154,22 @@ function drawPointMarker(ctx, x, y, index, highlight = false) {
 function drawBadge(ctx, text, x, y) {
   if (!text) return
   ctx.save()
-  ctx.font = '600 12px Inter, Segoe UI, sans-serif'
-  const paddingX = 8
+  ctx.font = '600 12px Manrope, "Segoe UI", sans-serif'
+  const paddingX = 12
   const textWidth = ctx.measureText(text).width
   const boxW = textWidth + paddingX * 2
-  const boxH = 22
-  const left = Math.max(6, x - boxW / 2)
-  const top = Math.max(6, y - boxH / 2)
+  const boxH = 26
+  const left = Math.max(8, x - boxW / 2)
+  const top = Math.max(8, y - boxH / 2)
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)'
+  ctx.fillStyle = 'rgba(17, 18, 20, 0.78)'
   ctx.beginPath()
-  ctx.roundRect(left, top, boxW, boxH, 6)
+  ctx.roundRect(left, top, boxW, boxH, 999)
   ctx.fill()
+
+  ctx.lineWidth = 1
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+  ctx.stroke()
 
   ctx.fillStyle = '#FFFFFF'
   ctx.textAlign = 'center'
@@ -170,13 +182,12 @@ function drawLineOverlay(ctx, pts, cssWidth, cssHeight) {
   const first = pts[0]
   const second = pts.length >= 2 ? pts[1] : null
 
-  // Guide line to cursor when placing 2nd point
   if (!second && hoverPoint.value) {
     const hx = hoverPoint.value.x * cssWidth
     const hy = hoverPoint.value.y * cssHeight
     ctx.save()
     ctx.setLineDash([6, 6])
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(first.x, first.y)
@@ -186,9 +197,8 @@ function drawLineOverlay(ctx, pts, cssWidth, cssHeight) {
   }
 
   if (second) {
-    // Halo for contrast on dark/bright videos
     ctx.save()
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
     ctx.lineWidth = 6
     ctx.lineCap = 'round'
     ctx.beginPath()
@@ -196,14 +206,13 @@ function drawLineOverlay(ctx, pts, cssWidth, cssHeight) {
     ctx.lineTo(second.x, second.y)
     ctx.stroke()
 
-    ctx.strokeStyle = '#2563EB'
+    ctx.strokeStyle = '#0D9488'
     ctx.lineWidth = 3.5
     ctx.beginPath()
     ctx.moveTo(first.x, first.y)
     ctx.lineTo(second.x, second.y)
     ctx.stroke()
 
-    // Midpoint normal arrow to illustrate crossing direction
     const mx = (first.x + second.x) / 2
     const my = (first.y + second.y) / 2
     const dx = second.x - first.x
@@ -221,7 +230,7 @@ function drawLineOverlay(ctx, pts, cssWidth, cssHeight) {
     ctx.stroke()
     ctx.restore()
 
-    drawBadge(ctx, store.roiName || 'Контрольная линия', mx, my - 18)
+    drawBadge(ctx, store.roiName || 'Контрольная линия', mx, my - 20)
   }
 
   pts.forEach((pt, idx) => drawPointMarker(ctx, pt.x, pt.y, idx))
@@ -238,28 +247,27 @@ function drawZoneOverlay(ctx, pts, cssWidth, cssHeight) {
   }
   if (isClosed && pts.length >= 3) {
     ctx.closePath()
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.22)'
+    ctx.fillStyle = 'rgba(13, 148, 136, 0.22)'
     ctx.fill()
   }
 
   ctx.lineWidth = 5
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
   ctx.lineJoin = 'round'
   ctx.stroke()
 
   ctx.lineWidth = 2.8
-  ctx.strokeStyle = '#2563EB'
+  ctx.strokeStyle = '#0D9488'
   ctx.stroke()
   ctx.restore()
 
-  // Dashed guide line to cursor before closing
   if (!isClosed && hoverPoint.value && pts.length < 12) {
     const last = pts[pts.length - 1]
     const hx = hoverPoint.value.x * cssWidth
     const hy = hoverPoint.value.y * cssHeight
     ctx.save()
     ctx.setLineDash([6, 6])
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(last.x, last.y)
@@ -268,7 +276,6 @@ function drawZoneOverlay(ctx, pts, cssWidth, cssHeight) {
     ctx.restore()
   }
 
-  // Highlight first point when hovering close enough to close polygon
   let highlightFirst = false
   if (!isClosed && pts.length >= 3 && hoverPoint.value) {
     const hx = hoverPoint.value.x * cssWidth
@@ -322,7 +329,6 @@ function onPointerDown(event) {
 
   const hitIdx = findHitPointIndex(pos.px, pos.py, pos.width, pos.height)
 
-  // Clicking first vertex when >= 3 points closes polygon in zone mode
   if (
     store.roiMode === 'zone' &&
     !store.roiClosed &&
@@ -333,14 +339,12 @@ function onPointerDown(event) {
     return
   }
 
-  // Start dragging existing point
   if (hitIdx >= 0) {
     dragIndex.value = hitIdx
     canvasRef.value?.setPointerCapture?.(event.pointerId)
     return
   }
 
-  // Add new point
   if (store.roiMode === 'line') {
     if (store.roiPoints.length < 2) {
       const next = [...store.roiPoints, { x: pos.x, y: pos.y }]
@@ -429,22 +433,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <v-card class="analytics-card pa-5 d-flex flex-column">
+  <v-card class="analytics-card pa-4 pa-md-6 h-100 d-flex flex-column">
     <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
-      <div class="d-flex align-center ga-2">
-        <v-avatar color="primary" variant="tonal" size="30">
-          <span class="text-body-2 font-weight-bold">3</span>
-        </v-avatar>
+      <div class="d-flex align-center ga-3">
+        <span class="section-index">02</span>
         <span class="section-title">Линия и зона подсчёта (ROI)</span>
       </div>
 
       <v-btn-toggle
         :model-value="store.roiMode"
         mandatory
-        color="primary"
-        variant="outlined"
         density="compact"
-        divided
+        class="segmented-pill"
         @update:model-value="store.setRoiMode($event)"
       >
         <v-btn value="none" size="small">Без зоны</v-btn>
@@ -484,8 +484,7 @@ onBeforeUnmount(() => {
         <v-btn
           v-if="store.roiMode === 'zone'"
           size="small"
-          color="success"
-          variant="tonal"
+          class="accent-tonal-btn"
           prepend-icon="mdi-check-all"
           :disabled="store.roiPoints.length < 3 || store.roiClosed"
           @click="closePolygon"
@@ -495,8 +494,7 @@ onBeforeUnmount(() => {
 
         <v-btn
           size="small"
-          variant="outlined"
-          color="secondary"
+          class="outline-btn"
           prepend-icon="mdi-undo"
           :disabled="store.roiPoints.length === 0"
           @click="undoLastPoint"
@@ -506,8 +504,7 @@ onBeforeUnmount(() => {
 
         <v-btn
           size="small"
-          variant="outlined"
-          color="error"
+          class="outline-btn outline-btn--danger"
           prepend-icon="mdi-eraser"
           :disabled="store.roiPoints.length === 0"
           @click="store.clearRoi()"
@@ -523,7 +520,7 @@ onBeforeUnmount(() => {
         v-if="!store.currentVideo"
         class="empty-preview d-flex flex-column align-center justify-center text-center pa-5"
       >
-        <v-icon size="36" color="secondary" class="mb-2">mdi-image-filter-center-focus</v-icon>
+        <v-icon size="34" color="secondary" class="mb-2">mdi-image-filter-center-focus</v-icon>
         <div class="text-body-2 font-weight-semibold mb-1">Превью-кадр появится после загрузки видео</div>
         <div class="text-caption muted-text" style="max-width: 420px">
           Загрузите собственный файл или нажмите «Загрузить демо-видео», чтобы задать контрольную линию или полигональную зону подсчёта.
@@ -531,20 +528,23 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="imageLoading" class="empty-preview d-flex flex-column align-center justify-center pa-8">
-        <v-progress-circular indeterminate color="primary" size="36" class="mb-3" />
+        <v-progress-circular indeterminate color="accent" size="34" class="mb-3" />
         <div class="text-body-2 muted-text">Загружаем превью-кадр…</div>
       </div>
 
       <v-alert v-else-if="imageError" type="error" variant="tonal" class="my-2">
         <div class="d-flex align-center justify-space-between flex-wrap ga-2">
           <span>{{ imageError }}</span>
-          <v-btn size="x-small" color="error" variant="outlined" @click="loadPreviewImage(store.previewUrl)">
+          <v-btn size="x-small" class="outline-btn" @click="loadPreviewImage(store.previewUrl)">
             Повторить
           </v-btn>
         </div>
       </v-alert>
 
       <div v-show="store.currentVideo && !imageLoading && !imageError" class="roi-canvas-shell">
+        <div class="roi-glass-badge mono-text">
+          {{ canvasStatusBadge }}
+        </div>
         <canvas
           ref="canvasRef"
           class="roi-canvas"
@@ -578,15 +578,15 @@ onBeforeUnmount(() => {
 
       <div
         v-if="store.roiPoints.length > 0"
-        class="d-flex align-center flex-wrap ga-1 text-caption muted-text tabular-nums"
+        class="d-flex align-center flex-wrap ga-2 text-caption muted-text"
       >
-        <span class="mr-1 font-weight-medium">Координаты [0..1]:</span>
+        <span class="font-weight-semibold">Координаты [0..1]:</span>
         <v-chip
           v-for="(pt, idx) in store.roiPoints"
           :key="idx"
           size="x-small"
-          variant="tonal"
-          color="primary"
+          variant="flat"
+          class="meta-pill"
         >
           {{ idx + 1 }}: ({{ pt.x.toFixed(2) }}, {{ pt.y.toFixed(2) }})
         </v-chip>
@@ -598,8 +598,25 @@ onBeforeUnmount(() => {
 <style scoped>
 .empty-preview {
   min-height: 170px;
-  border: 1.5px dashed #cbd5e1;
-  border-radius: 12px;
-  background-color: #f8fafc;
+  border: 1px dashed var(--va-border-strong);
+  border-radius: var(--va-radius-media);
+  background-color: #F7F8F9;
+}
+
+.roi-glass-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  pointer-events: none;
+  padding: 5px 12px;
+  border-radius: var(--va-radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: var(--va-glass-dark);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 </style>

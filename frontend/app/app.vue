@@ -34,22 +34,20 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
-    <!-- Верхняя панель -->
-    <v-app-bar flat color="surface" class="app-header px-2">
+    <!-- Верхняя стеклянная шапка -->
+    <v-app-bar flat height="68" class="app-header-glass px-2 px-md-4">
       <v-app-bar-nav-icon
         color="secondary"
         @click="drawerOpen = !drawerOpen"
       />
 
       <div class="d-flex align-center ga-3">
-        <v-avatar color="primary" size="36" rounded="lg">
-          <v-icon color="white" size="22">mdi-cctv</v-icon>
-        </v-avatar>
+        <div class="brand-mark">
+          <v-icon size="18" color="white">mdi-cctv</v-icon>
+        </div>
         <div class="d-flex flex-column">
-          <span class="text-subtitle-1 font-weight-bold" style="line-height: 1.2">
-            Сервис видеоаналитики
-          </span>
-          <span class="text-caption muted-text d-none d-sm-inline" style="line-height: 1.1">
+          <span class="brand-title">Сервис видеоаналитики</span>
+          <span class="text-caption muted-text d-none d-sm-inline" style="line-height: 1.15">
             Детекция, трекинг и подсчёт объектов
           </span>
         </div>
@@ -57,15 +55,12 @@ onBeforeUnmount(() => {
 
       <v-spacer />
 
-      <!-- Переключатель разделов -->
+      <!-- Сегментированный переключатель разделов -->
       <v-btn-toggle
         v-model="store.activeTab"
         mandatory
-        color="primary"
-        variant="outlined"
         density="compact"
-        divided
-        class="mr-3 d-none d-md-flex"
+        class="segmented-pill mr-3 d-none d-md-flex"
       >
         <v-btn value="setup" size="small" prepend-icon="mdi-tune-variant">
           Подготовка и запуск
@@ -75,9 +70,9 @@ onBeforeUnmount(() => {
           <v-progress-circular
             v-if="store.isCurrentJobRunning"
             indeterminate
-            size="14"
+            size="13"
             width="2"
-            color="primary"
+            color="accent"
             class="ml-2"
           />
         </v-btn>
@@ -85,16 +80,18 @@ onBeforeUnmount(() => {
 
       <!-- Статус бэкенда -->
       <v-chip
-        :color="store.backendOnline ? 'success' : 'error'"
-        variant="tonal"
         size="small"
-        class="mr-1 status-chip"
-        :class="{ 'status-chip--success': store.backendOnline }"
+        variant="flat"
+        class="mr-1 status-chip cursor-pointer"
+        :class="store.backendOnline ? 'status-chip--success' : 'status-chip--error'"
         @click="store.checkHealth()"
       >
-        <v-icon start size="14">
-          {{ store.backendOnline ? 'mdi-check-circle' : 'mdi-lan-disconnect' }}
-        </v-icon>
+        <span
+          class="status-dot mr-2"
+          :style="{
+            backgroundColor: store.backendOnline ? '#166534' : '#991B1B',
+          }"
+        />
         <span class="d-none d-sm-inline">
           {{
             store.backendOnline
@@ -110,17 +107,14 @@ onBeforeUnmount(() => {
 
     <!-- Основная область -->
     <v-main>
-      <v-container fluid class="pa-4 pa-md-6" style="max-width: 1520px">
+      <v-container fluid class="pa-4 pa-md-6 mx-auto" style="max-width: 1480px">
         <!-- Мобильный переключатель разделов -->
         <div class="d-flex d-md-none mb-4">
           <v-btn-toggle
             v-model="store.activeTab"
             mandatory
-            color="primary"
-            variant="outlined"
             density="compact"
-            divided
-            class="w-100"
+            class="segmented-pill w-100"
           >
             <v-btn value="setup" class="flex-grow-1" size="small">Подготовка</v-btn>
             <v-btn value="results" class="flex-grow-1" size="small">
@@ -130,6 +124,7 @@ onBeforeUnmount(() => {
                 indeterminate
                 size="12"
                 width="2"
+                color="accent"
                 class="ml-2"
               />
             </v-btn>
@@ -150,8 +145,7 @@ onBeforeUnmount(() => {
             </div>
             <v-btn
               size="small"
-              color="error"
-              variant="outlined"
+              class="outline-btn"
               prepend-icon="mdi-refresh"
               :loading="store.healthLoading"
               @click="store.init()"
@@ -170,12 +164,12 @@ onBeforeUnmount(() => {
         >
           <div class="d-flex align-center justify-space-between flex-wrap ga-2">
             <div class="d-flex align-center ga-2">
-              <v-progress-circular indeterminate size="18" width="2" color="info" />
-              <span>
+              <v-progress-circular indeterminate size="18" width="2" color="accent" />
+              <span class="tabular-nums">
                 Выполняется анализ «{{ store.currentJob.filename }}» ({{ Math.round(store.currentJob.progress ?? 0) }}%)
               </span>
             </div>
-            <v-btn size="small" color="info" variant="flat" @click="store.activeTab = 'results'">
+            <v-btn size="small" class="cta-btn" @click="store.activeTab = 'results'">
               Открыть ход анализа
             </v-btn>
           </div>
@@ -183,17 +177,21 @@ onBeforeUnmount(() => {
 
         <!-- Вкладка 1: Подготовка и запуск анализа -->
         <template v-if="store.activeTab === 'setup'">
-          <v-row>
-            <v-col cols="12" lg="5">
+          <v-row align="stretch">
+            <v-col cols="12" lg="6">
               <VideoUploadPanel />
             </v-col>
-            <v-col cols="12" lg="7">
+            <v-col cols="12" lg="6">
               <RoiCanvasEditor />
             </v-col>
           </v-row>
 
-          <!-- Липкая панель запуска анализа -->
-          <v-card class="sticky-launch-bar pa-4 mt-4">
+          <div class="mt-4">
+            <AnalysisParamsPanel />
+          </div>
+
+          <!-- Липкая стеклянная панель запуска анализа -->
+          <v-card class="sticky-launch-bar pa-4 px-md-6 mt-4">
             <v-alert
               v-if="store.jobError"
               type="error"
@@ -208,17 +206,20 @@ onBeforeUnmount(() => {
 
             <div class="d-flex align-center justify-space-between flex-wrap ga-3">
               <div class="d-flex flex-column">
-                <span class="text-body-2 font-weight-semibold">
+                <span
+                  class="text-body-2 font-weight-semibold"
+                  :class="{ 'secondary-text': !store.currentVideo }"
+                >
                   {{
                     store.currentVideo
-                      ? `Видео: ${store.currentVideo.filename}`
-                      : 'Запуск анализа видео'
+                      ? `${store.currentVideo.filename} · ${store.currentVideo.width}×${store.currentVideo.height}`
+                      : 'Сначала выберите видео или демо'
                   }}
                 </span>
-                <span class="text-caption muted-text tabular-nums">
+                <span class="text-caption secondary-text mono-text">
                   Классов: {{ store.selectedClasses.length }} · Порог: {{ formatNumber(store.confidence, 2) }}
-                  · {{ store.enableTracking ? 'Трекинг ByteTrack вкл.' : 'Без трекинга' }}
-                  · Шаг кадров: ×{{ store.frameStride }}
+                  · {{ store.enableTracking ? 'ByteTrack вкл.' : 'Без трекинга' }}
+                  · Шаг: ×{{ store.frameStride }}
                   · ROI:
                   {{
                     store.roiMode === 'none'
@@ -232,15 +233,15 @@ onBeforeUnmount(() => {
 
               <div class="d-flex align-center ga-3 flex-wrap">
                 <span
-                  v-if="!store.canStartAnalysis"
+                  v-if="store.currentVideo && !store.canStartAnalysis"
                   class="text-caption muted-text font-weight-medium"
                 >
                   {{ launchHint }}
                 </span>
                 <v-btn
-                  color="primary"
                   size="large"
-                  variant="flat"
+                  height="44"
+                  class="cta-btn px-6"
                   prepend-icon="mdi-play-circle-outline"
                   :loading="store.startingJob"
                   :disabled="!store.canStartAnalysis"
@@ -263,7 +264,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.app-header {
-  border-bottom: 1px solid #e2e8f0 !important;
+.cursor-pointer {
+  cursor: pointer;
 }
 </style>
