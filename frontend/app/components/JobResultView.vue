@@ -1,13 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
-import {
-  formatDateTime,
-  formatDuration,
-  formatNumber,
-  getJobStatusMeta,
-  getRoiTypeLabel,
-} from '~/utils/formatters'
+import { formatDuration, getJobStatusMeta } from '~/utils/formatters'
 
 const store = useAnalyticsStore()
 const api = useApi()
@@ -52,8 +46,8 @@ watch(
   <div class="d-flex flex-column ga-5">
     <!-- Загрузка выбранной задачи -->
     <v-card v-if="store.jobLoading" class="analytics-card pa-8 text-center">
-      <v-progress-circular indeterminate color="accent" size="40" class="mb-3" />
-      <div class="text-body-1 font-weight-semibold">Загружаем данные задачи…</div>
+      <v-progress-circular indeterminate color="accent" size="38" class="mb-3" />
+      <div class="text-14 font-weight-semibold">Загрузка задачи…</div>
     </v-card>
 
     <!-- Ошибка запроса -->
@@ -61,25 +55,20 @@ watch(
       v-else-if="store.jobError && !job"
       type="error"
       variant="tonal"
-      class="mb-2"
     >
       <div class="d-flex align-center justify-space-between flex-wrap ga-2">
         <span>{{ store.jobError }}</span>
         <v-btn size="small" class="outline-btn" @click="store.openSetup()">
-          Вернуться к настройке
+          К настройке
         </v-btn>
       </div>
     </v-alert>
 
     <!-- Задача ещё не выбрана -->
     <v-card v-else-if="!job" class="analytics-card pa-10 text-center">
-      <v-icon size="44" color="secondary" class="mb-3">mdi-chart-areaspline</v-icon>
-      <div class="page-title mb-1">Нет выбранной задачи анализа</div>
-      <div class="text-body-2 muted-text mb-5">
-        Загрузите видео и запустите анализ либо выберите готовую задачу из истории слева.
-      </div>
-      <v-btn class="cta-btn" prepend-icon="mdi-plus-circle-outline" @click="store.openSetup()">
-        Перейти к настройке анализа
+      <div class="page-title mb-5">Нет выбранной задачи</div>
+      <v-btn class="cta-btn" @click="store.openSetup()">
+        Перейти к настройке
       </v-btn>
     </v-card>
 
@@ -109,68 +98,51 @@ watch(
 
       <!-- Шапка задачи -->
       <v-card class="analytics-card pa-5 pa-md-6">
-        <div class="d-flex align-start justify-space-between flex-wrap ga-4">
-          <div>
-            <div class="d-flex align-center flex-wrap ga-2 mb-2">
-              <h2 class="page-title mb-0">{{ job.filename }}</h2>
-              <v-chip
-                size="small"
-                variant="flat"
-                :prepend-icon="statusMeta.icon"
-                class="status-chip"
-                :class="statusChipClass"
-              >
-                {{ statusMeta.label }}
-              </v-chip>
-              <v-chip v-if="job.is_demo" size="x-small" variant="flat" class="meta-pill">
-                Демо
-              </v-chip>
-            </div>
-
-            <div class="d-flex align-center flex-wrap ga-2 text-caption secondary-text mono-text">
-              <span>Создана: {{ formatDateTime(job.created_at) }}</span>
-              <span v-if="job.video_meta">
-                · {{ job.video_meta.width }}×{{ job.video_meta.height }} ·
-                {{ formatNumber(job.video_meta.fps, 1) }} FPS ·
-                {{ formatDuration(job.video_meta.duration_sec) }}
-              </span>
-              <span v-if="job.config">
-                · Порог: {{ formatNumber(job.config.confidence, 2) }}
-                · Шаг: ×{{ job.config.frame_stride }}
-                · {{ job.config.enable_tracking ? 'Трекинг вкл.' : 'Трекинг выкл.' }}
-                · ROI: {{ getRoiTypeLabel(job.config.roi?.type) }}
-              </span>
-            </div>
+        <div class="d-flex align-center justify-space-between flex-wrap ga-4">
+          <div class="d-flex align-center flex-wrap ga-3">
+            <h2 class="page-title mb-0">{{ job.filename }}</h2>
+            <v-chip
+              size="small"
+              variant="flat"
+              class="status-chip"
+              :class="statusChipClass"
+            >
+              {{ statusMeta.label }}
+            </v-chip>
+            <span v-if="job.video_meta" class="text-14 secondary-text mono-text">
+              {{ job.video_meta.width }}×{{ job.video_meta.height }} ·
+              {{ formatDuration(job.video_meta.duration_sec) }}
+            </span>
           </div>
 
           <div class="d-flex align-center flex-wrap ga-2">
             <template v-if="job.status === 'completed'">
               <v-btn
                 size="small"
-                class="outline-btn"
-                prepend-icon="mdi-code-json"
+                height="38"
+                class="outline-btn px-4"
                 :loading="store.exportingFormat === 'json'"
                 :disabled="Boolean(store.exportingFormat)"
                 @click="store.exportJob(job.id, 'json')"
               >
-                Экспорт JSON
+                JSON
               </v-btn>
               <v-btn
                 size="small"
-                class="outline-btn"
-                prepend-icon="mdi-file-delimited-outline"
+                height="38"
+                class="outline-btn px-4"
                 :loading="store.exportingFormat === 'csv'"
                 :disabled="Boolean(store.exportingFormat)"
                 @click="store.exportJob(job.id, 'csv')"
               >
-                Экспорт CSV
+                CSV
               </v-btn>
             </template>
 
             <v-btn
               size="small"
-              class="cta-btn"
-              prepend-icon="mdi-plus"
+              height="38"
+              class="cta-btn px-5"
               @click="store.openSetup()"
             >
               Новый анализ
@@ -186,19 +158,10 @@ watch(
       >
         <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
           <div class="d-flex align-center ga-3">
-            <v-progress-circular indeterminate color="accent" size="26" width="3" />
-            <div>
-              <div class="text-body-1 font-weight-semibold">
-                {{
-                  job.status === 'queued'
-                    ? 'Задача поставлена в очередь на обработку…'
-                    : 'Идёт детекция и анализ кадров видео…'
-                }}
-              </div>
-              <div class="text-caption muted-text">
-                Статус обновляется автоматически каждые 1,5 секунды
-              </div>
-            </div>
+            <v-progress-circular indeterminate color="accent" size="24" width="3" />
+            <span class="section-title">
+              {{ job.status === 'queued' ? 'В очереди…' : 'Идёт анализ…' }}
+            </span>
           </div>
 
           <div class="progress-percent-hero">
@@ -221,31 +184,23 @@ watch(
         v-else-if="job.status === 'failed'"
         type="error"
         variant="tonal"
-        prominent
       >
-        <div class="text-subtitle-1 font-weight-semibold mb-1">
-          Ошибка при обработке видео
-        </div>
-        <div class="text-body-2 mb-3">
-          {{ job.error_message || 'Сервер не смог завершить обработку видеофайла.' }}
+        <div class="text-14 font-weight-semibold mb-1">Ошибка обработки</div>
+        <div class="text-14 mb-3">
+          {{ job.error_message || 'Не удалось завершить обработку видео.' }}
         </div>
         <v-btn class="cta-btn" size="small" @click="store.openSetup()">
-          Изменить параметры и повторить
+          Повторить
         </v-btn>
       </v-alert>
 
       <!-- Готовый результат: плеер + дашборд -->
       <template v-else-if="job.status === 'completed'">
         <v-card class="analytics-card pa-5 pa-md-6">
-          <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
             <div class="d-flex align-center ga-3">
               <span class="section-index">01</span>
-              <div>
-                <div class="section-title">Размеченное видео</div>
-                <div class="text-caption muted-text">
-                  Рамки объектов, идентификаторы треков и контрольная линия/зона
-                </div>
-              </div>
+              <span class="section-title">Размеченное видео</span>
             </div>
 
             <v-btn
@@ -253,10 +208,10 @@ watch(
               target="_blank"
               rel="noopener"
               size="small"
-              class="outline-btn"
-              append-icon="mdi-open-in-new"
+              height="36"
+              class="outline-btn px-4"
             >
-              Открыть видео отдельно
+              Открыть отдельно
             </v-btn>
           </div>
 
@@ -267,7 +222,7 @@ watch(
             density="compact"
             class="mb-3"
           >
-            Браузер не смог воспроизвести видео напрямую. Вы можете открыть файл по ссылке справа или проверить кодек H.264/FFmpeg на бэкенде.
+            Не удалось воспроизвести видео в браузере — откройте файл по кнопке справа.
           </v-alert>
 
           <video

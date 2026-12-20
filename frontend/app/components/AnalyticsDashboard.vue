@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
 import {
-  formatDuration,
   formatNumber,
   formatPercent,
   formatSeconds,
@@ -21,7 +20,7 @@ const store = useAnalyticsStore()
 const ARCHITECTURAL_CLASS_PALETTE = {
   car: '#111214',
   person: '#0F766E',
-  truck: '#64748B',
+  truck: '#475569',
   bus: '#334155',
   bicycle: '#0D9488',
   motorcycle: '#92400E',
@@ -29,19 +28,19 @@ const ARCHITECTURAL_CLASS_PALETTE = {
 }
 
 const ECHARTS_TOOLTIP_STYLE = {
-  backgroundColor: 'rgba(17, 18, 20, 0.92)',
-  borderColor: 'rgba(255, 255, 255, 0.12)',
+  backgroundColor: 'rgba(17, 18, 20, 0.94)',
+  borderColor: 'rgba(255, 255, 255, 0.14)',
   borderWidth: 1,
   borderRadius: 12,
   padding: [10, 14],
   textStyle: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: 'Manrope, Segoe UI, sans-serif',
   },
 }
 
-const barMetricMode = ref('unique_tracks') // 'unique_tracks' | 'frame_detections' | 'roi_count'
+const barMetricMode = ref('unique_tracks')
 const timelineByClass = ref(false)
 const trackClassFilter = ref('all')
 const trackOnlyRoi = ref(false)
@@ -78,8 +77,8 @@ watch(
 
 const roiCardTitle = computed(() => {
   if (roi.value?.type === 'line') return 'Пересечения линии'
-  if (roi.value?.type === 'zone') return 'Уникальные в зоне'
-  return 'Линия / зона подсчёта'
+  if (roi.value?.type === 'zone') return 'В зоне подсчёта'
+  return 'Область подсчёта'
 })
 
 function getChartClassColor(key, fallback) {
@@ -94,24 +93,24 @@ function getTrackDirectionChipClass(direction, crossedRoi, roiType) {
   return 'status-chip--neutral'
 }
 
-// График 1: Статистика по классам (одна честная ось Y, единый архитектурный тил)
+// График 1: Статистика по классам (одна ось Y, контрастный текст >= 13px)
 const classBarOption = computed(() => {
   const rows = byClassRows.value
   const labels = rows.map((row) => row.label || row.key)
 
   const metricMetaMap = {
     frame_detections: {
-      title: 'Обнаружения на кадрах',
+      title: 'Обнаружения',
       axisName: 'Обнаружений',
       field: 'frame_detections',
     },
     unique_tracks: {
-      title: 'Уникальные объекты',
+      title: 'Уникальные',
       axisName: 'Объектов',
       field: 'unique_tracks',
     },
     roi_count: {
-      title: roi.value?.type === 'line' ? 'Пересечения линии' : 'В зоне подсчёта',
+      title: roi.value?.type === 'line' ? 'Линия' : 'Зона',
       axisName: 'Объектов',
       field: 'roi_count',
     },
@@ -132,6 +131,7 @@ const classBarOption = computed(() => {
     textStyle: {
       fontFamily: 'Manrope, Segoe UI, sans-serif',
       color: '#111214',
+      fontSize: 13,
     },
     tooltip: {
       trigger: 'axis',
@@ -140,27 +140,27 @@ const classBarOption = computed(() => {
     },
     legend: { show: false },
     grid: {
-      left: 52,
+      left: 56,
       right: 24,
       top: 40,
-      bottom: 38,
+      bottom: 42,
     },
     xAxis: {
       type: 'category',
       data: labels,
       axisTick: { show: false },
-      axisLabel: { color: '#4B5563', fontSize: 12, interval: 0, rotate: labels.length > 5 ? 18 : 0 },
+      axisLabel: { color: '#374151', fontSize: 13, interval: 0, rotate: labels.length > 5 ? 18 : 0 },
       axisLine: { lineStyle: { color: '#C9CED6' } },
     },
     yAxis: {
       type: 'value',
       name: metricMeta.axisName,
       minInterval: 1,
-      nameTextStyle: { color: '#4B5563', fontSize: 12 },
+      nameTextStyle: { color: '#374151', fontSize: 13 },
       axisTick: { show: false },
       axisLine: { show: false },
       splitLine: { lineStyle: { color: '#E4E6EA', type: 'dashed' } },
-      axisLabel: { color: '#4B5563', fontSize: 12 },
+      axisLabel: { color: '#374151', fontSize: 13 },
     },
     series: [
       {
@@ -181,7 +181,7 @@ const classBarOption = computed(() => {
           position: 'top',
           color: '#111214',
           fontWeight: 700,
-          fontSize: 12,
+          fontSize: 13,
           formatter: ({ value }) => formatNumber(value),
         },
         data: rows.map((row) => row[metricMeta.field] ?? 0),
@@ -190,7 +190,7 @@ const classBarOption = computed(() => {
   }
 })
 
-// График 2: Динамика по секундам (архитектурный тил + графит + тёплая охра ROI)
+// График 2: Динамика по секундам (контрастный текст >= 13px)
 const timelineChartOption = computed(() => {
   const rows = timelineRows.value
   const xData = rows.map((item) => `${item.second} с`)
@@ -203,23 +203,23 @@ const timelineChartOption = computed(() => {
     {
       type: 'value',
       name: 'В кадре',
-      nameTextStyle: { color: '#4B5563', fontSize: 12 },
+      nameTextStyle: { color: '#374151', fontSize: 13 },
       axisTick: { show: false },
       axisLine: { show: false },
       splitLine: { lineStyle: { color: '#E4E6EA', type: 'dashed' } },
-      axisLabel: { color: '#4B5563', fontSize: 12 },
+      axisLabel: { color: '#374151', fontSize: 13 },
     },
   ]
 
   if (hasRoiCumulative) {
     yAxis.push({
       type: 'value',
-      name: 'Накопл. ROI',
-      nameTextStyle: { color: '#92400E', fontSize: 12 },
+      name: 'ROI',
+      nameTextStyle: { color: '#92400E', fontSize: 13 },
       axisTick: { show: false },
       axisLine: { show: false },
       splitLine: { show: false },
-      axisLabel: { color: '#92400E', fontSize: 12 },
+      axisLabel: { color: '#92400E', fontSize: 13 },
     })
   }
 
@@ -242,7 +242,7 @@ const timelineChartOption = computed(() => {
     }
   } else {
     series.push({
-      name: 'Обнаружения (всего)',
+      name: 'Обнаружения',
       type: 'line',
       smooth: 0.3,
       showSymbol: rows.length <= 20,
@@ -284,7 +284,7 @@ const timelineChartOption = computed(() => {
 
   if (hasRoiCumulative) {
     series.push({
-      name: roi.value?.type === 'line' ? 'Накоплено (линия)' : 'Накоплено (зона)',
+      name: roi.value?.type === 'line' ? 'Линия (накопл.)' : 'Зона (накопл.)',
       type: 'line',
       step: 'end',
       showSymbol: false,
@@ -299,6 +299,7 @@ const timelineChartOption = computed(() => {
     textStyle: {
       fontFamily: 'Manrope, Segoe UI, sans-serif',
       color: '#111214',
+      fontSize: 13,
     },
     tooltip: {
       trigger: 'axis',
@@ -306,20 +307,20 @@ const timelineChartOption = computed(() => {
     },
     legend: {
       top: 4,
-      textStyle: { color: '#4B5563', fontSize: 12 },
+      textStyle: { color: '#374151', fontSize: 13 },
     },
     grid: {
-      left: 48,
+      left: 52,
       right: hasRoiCumulative ? 56 : 24,
-      top: 44,
-      bottom: 36,
+      top: 48,
+      bottom: 38,
     },
     xAxis: {
       type: 'category',
       boundaryGap: false,
       data: xData,
       axisTick: { show: false },
-      axisLabel: { color: '#4B5563', fontSize: 12 },
+      axisLabel: { color: '#374151', fontSize: 13 },
       axisLine: { lineStyle: { color: '#C9CED6' } },
     },
     yAxis,
@@ -356,144 +357,75 @@ const filteredTracks = computed(() => {
 })
 
 const trackTableHeaders = [
-  { title: 'Track ID', key: 'track_id', sortable: true },
+  { title: 'ID', key: 'track_id', sortable: true },
   { title: 'Класс', key: 'class_label', sortable: true },
-  { title: 'Появление', key: 'first_sec', sortable: true },
-  { title: 'Исчезновение', key: 'last_sec', sortable: true },
+  { title: 'Начало', key: 'first_sec', sortable: true },
+  { title: 'Конец', key: 'last_sec', sortable: true },
   { title: 'Кадров', key: 'frames_seen', sortable: true },
-  { title: 'Макс. уверенность', key: 'max_confidence', sortable: true },
-  { title: 'Линия / зона', key: 'roi_direction', sortable: true },
+  { title: 'Уверенность', key: 'max_confidence', sortable: true },
+  { title: 'ROI', key: 'roi_direction', sortable: true },
 ]
 </script>
 
 <template>
   <div v-if="stats" class="d-flex flex-column ga-5">
-    <!-- 4 карточки KPI -->
+    <!-- 4 чистые KPI-карточки -->
     <v-row dense>
-      <!-- KPI 01: Обнаружения на кадрах -->
+      <!-- KPI 1 -->
       <v-col cols="12" sm="6" lg="3">
-        <v-card class="kpi-card pa-5">
-          <div class="d-flex align-center justify-space-between mb-3 ga-2">
-            <span class="kpi-eyebrow">
-              <span class="mono-text mr-1">01</span> Обнаружения на кадрах
-            </span>
-            <div class="kpi-icon-box">
-              <v-icon size="18">mdi-radar</v-icon>
-            </div>
-          </div>
+        <v-card class="kpi-card pa-6">
+          <div class="kpi-label mb-3">Обнаружения</div>
           <div class="kpi-value">
             {{ formatNumber(stats.total_frame_detections) }}
           </div>
-          <div class="text-caption secondary-text mt-2 tabular-nums">
-            В среднем {{ formatNumber(stats.avg_objects_per_frame, 2) }} об./кадр · обработано
-            {{ formatNumber(stats.frames_processed) }} кадр.
+        </v-card>
+      </v-col>
+
+      <!-- KPI 2 -->
+      <v-col cols="12" sm="6" lg="3">
+        <v-card class="kpi-card pa-6" :class="{ 'kpi-card--accent': trackingEnabled }">
+          <div class="kpi-label mb-3">Уникальные объекты</div>
+          <div v-if="trackingEnabled" class="kpi-value">
+            {{ formatNumber(stats.total_unique_tracks) }}
+          </div>
+          <div v-else class="kpi-state-value mt-2">
+            Трекинг выключен
           </div>
         </v-card>
       </v-col>
 
-      <!-- KPI 02: Уникальные объекты (трекинг) -->
+      <!-- KPI 3 -->
       <v-col cols="12" sm="6" lg="3">
-        <v-card class="kpi-card pa-5" :class="{ 'kpi-card--accent': trackingEnabled }">
-          <div class="d-flex align-center justify-space-between mb-3 ga-2">
-            <span class="kpi-eyebrow">
-              <span class="mono-text mr-1">02</span> Уникальные объекты
-            </span>
-            <div class="kpi-icon-box">
-              <v-icon size="18">mdi-account-multiple-check-outline</v-icon>
-            </div>
+        <v-card class="kpi-card pa-6">
+          <div class="kpi-label mb-3">{{ roiCardTitle }}</div>
+
+          <div v-if="!roi" class="kpi-state-value mt-2">
+            Не задана
           </div>
-
-          <template v-if="trackingEnabled">
-            <div class="kpi-value">
-              {{ formatNumber(stats.total_unique_tracks) }}
-            </div>
-            <div class="text-caption secondary-text mt-2">
-              Подсчёт по уникальным ID (ByteTrack)
-            </div>
-          </template>
-          <template v-else>
-            <div class="kpi-muted-value">Трекинг выключен</div>
-            <div class="mt-2">
-              <v-chip size="x-small" variant="flat" class="status-chip--neutral">
-                Только покадровые обнаружения
-              </v-chip>
-            </div>
-          </template>
-        </v-card>
-      </v-col>
-
-      <!-- KPI 03: Пересечения линии / в зоне -->
-      <v-col cols="12" sm="6" lg="3">
-        <v-card class="kpi-card pa-5">
-          <div class="d-flex align-center justify-space-between mb-3 ga-2">
-            <span class="kpi-eyebrow">
-              <span class="mono-text mr-1">03</span> {{ roiCardTitle }}
-            </span>
-            <div class="kpi-icon-box">
-              <v-icon size="18">
-                {{ roi?.type === 'zone' ? 'mdi-vector-polygon' : 'mdi-vector-line' }}
-              </v-icon>
-            </div>
+          <div v-else-if="!trackingEnabled || stats.roi_unique_count === null" class="kpi-state-value mt-2">
+            Трекинг выключен
           </div>
-
-          <template v-if="!roi">
-            <div class="kpi-muted-value">Не задана</div>
-            <div class="text-caption secondary-text mt-2">
-              Анализ выполнен без линии и зоны
-            </div>
-          </template>
-          <template v-else-if="!trackingEnabled || stats.roi_unique_count === null">
-            <div class="kpi-muted-value">Трекинг выключен</div>
-            <div class="text-caption secondary-text mt-2">
-              Для «{{ roi.name }}» нужен включённый трекинг
-            </div>
-          </template>
           <template v-else>
             <div class="kpi-value">
               {{ formatNumber(stats.roi_unique_count) }}
             </div>
-            <div v-if="roi.type === 'line'" class="d-flex align-center ga-2 mt-2 flex-wrap">
-              <v-chip
-                size="small"
-                variant="flat"
-                class="tabular-nums status-chip status-chip--success"
-              >
-                Вход: {{ formatNumber(stats.roi_crossings_in ?? 0) }}
-              </v-chip>
-              <v-chip
-                size="small"
-                variant="flat"
-                class="tabular-nums status-chip status-chip--warning"
-              >
-                Выход: {{ formatNumber(stats.roi_crossings_out ?? 0) }}
-              </v-chip>
-            </div>
-            <div v-else class="text-caption secondary-text mt-2">
-              Уникальных объектов в зоне «{{ roi.name }}»
+            <div v-if="roi.type === 'line'" class="kpi-subline mt-2">
+              Вход {{ formatNumber(stats.roi_crossings_in ?? 0) }} · Выход {{ formatNumber(stats.roi_crossings_out ?? 0) }}
             </div>
           </template>
         </v-card>
       </v-col>
 
-      <!-- KPI 04: Скорость / пик в кадре -->
+      <!-- KPI 4 -->
       <v-col cols="12" sm="6" lg="3">
-        <v-card class="kpi-card pa-5">
-          <div class="d-flex align-center justify-space-between mb-3 ga-2">
-            <span class="kpi-eyebrow">
-              <span class="mono-text mr-1">04</span> Скорость / пик в кадре
-            </span>
-            <div class="kpi-icon-box">
-              <v-icon size="18">mdi-speedometer</v-icon>
-            </div>
-          </div>
+        <v-card class="kpi-card pa-6">
+          <div class="kpi-label mb-3">Скорость / пик</div>
           <div class="d-flex align-baseline ga-2 flex-wrap">
             <span class="kpi-value">{{ formatNumber(job.processing_fps, 1) }}</span>
-            <span class="text-body-2 muted-text">кадр/с</span>
+            <span class="text-14 secondary-text">к/с</span>
           </div>
-          <div class="text-caption secondary-text mt-2 tabular-nums">
-            Пик: <strong>{{ formatNumber(stats.peak_objects_in_frame) }}</strong> об. на
-            {{ formatSeconds(stats.peak_timestamp_sec) }} · всего
-            {{ formatDuration(job.processing_time_sec) }}
+          <div class="kpi-subline mt-2">
+            Пик в кадре: {{ formatNumber(stats.peak_objects_in_frame) }}
           </div>
         </v-card>
       </v-col>
@@ -501,18 +433,13 @@ const trackTableHeaders = [
 
     <!-- 2 графика Apache ECharts -->
     <v-row dense>
-      <!-- График 1: Статистика по классам -->
+      <!-- График 1 -->
       <v-col cols="12" xl="6">
         <v-card class="analytics-card pa-5 pa-md-6 h-100">
-          <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-5">
             <div class="d-flex align-center ga-3">
               <span class="section-index">02</span>
-              <div>
-                <div class="section-title">Статистика по классам</div>
-                <div class="text-caption muted-text">
-                  Выберите метрику для сравнения классов на одной шкале
-                </div>
-              </div>
+              <span class="section-title">Статистика по классам</span>
             </div>
 
             <v-btn-toggle
@@ -522,10 +449,10 @@ const trackTableHeaders = [
               class="segmented-pill"
             >
               <v-btn value="unique_tracks" size="small" :disabled="!trackingEnabled">
-                Уникальные объекты
+                Уникальные
               </v-btn>
               <v-btn value="frame_detections" size="small">
-                Обнаружения на кадрах
+                Обнаружения
               </v-btn>
               <v-btn value="roi_count" size="small" :disabled="!trackingEnabled || !roi">
                 Линия / зона
@@ -535,27 +462,22 @@ const trackTableHeaders = [
 
           <div
             v-if="byClassRows.length === 0"
-            class="d-flex align-center justify-center muted-text text-body-2"
+            class="d-flex align-center justify-center secondary-text text-14"
             style="height: 300px"
           >
-            Объекты выбранных классов в видео не обнаружены.
+            Объекты не обнаружены
           </div>
           <EChartBox v-else :option="classBarOption" height="320px" />
         </v-card>
       </v-col>
 
-      <!-- График 2: Динамика по секундам -->
+      <!-- График 2 -->
       <v-col cols="12" xl="6">
         <v-card class="analytics-card pa-5 pa-md-6 h-100">
-          <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-5">
             <div class="d-flex align-center ga-3">
               <span class="section-index">03</span>
-              <div>
-                <div class="section-title">Динамика по секундам видео</div>
-                <div class="text-caption muted-text">
-                  Изменение числа обнаружений во времени и накопленный подсчёт по ROI
-                </div>
-              </div>
+              <span class="section-title">Динамика по секундам</span>
             </div>
 
             <v-switch
@@ -569,10 +491,10 @@ const trackTableHeaders = [
 
           <div
             v-if="timelineRows.length === 0"
-            class="d-flex align-center justify-center muted-text text-body-2"
+            class="d-flex align-center justify-center secondary-text text-14"
             style="height: 300px"
           >
-            Нет данных временной шкалы.
+            Нет данных
           </div>
           <EChartBox v-else :option="timelineChartOption" height="320px" />
         </v-card>
@@ -584,29 +506,29 @@ const trackTableHeaders = [
       <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
         <div class="d-flex align-center ga-3">
           <span class="section-index">04</span>
-          <span class="section-title">Сводка по классам объектов</span>
+          <span class="section-title">Сводка по классам</span>
         </div>
-        <v-chip size="small" variant="flat" class="status-chip status-chip--neutral mono-text">
+        <span class="text-13 secondary-text mono-text font-weight-semibold">
           Обнаружено классов: {{ detectedClassesCount }} из {{ totalSelectedClassesCount }}
-        </v-chip>
+        </span>
       </div>
 
       <v-table density="comfortable" class="analytics-table tabular-nums">
         <thead>
           <tr>
             <th>Класс</th>
-            <th class="text-right">Обнаружения на кадрах</th>
-            <th class="text-right">Уникальные объекты</th>
+            <th class="text-right">Обнаружения</th>
+            <th class="text-right">Уникальные</th>
             <th class="text-right">
-              {{ roi?.type === 'line' ? 'Пересечения линии' : 'В зоне / линии' }}
+              {{ roi?.type === 'line' ? 'Линия' : 'Область' }}
             </th>
-            <th class="text-right">Средняя уверенность</th>
+            <th class="text-right">Уверенность</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="byClassRows.length === 0">
-            <td colspan="5" class="text-center muted-text py-6">
-              Обнаружения по выбранным классам отсутствуют
+            <td colspan="5" class="text-center secondary-text py-6">
+              Обнаружения отсутствуют
             </td>
           </tr>
           <tr v-for="row in byClassRows" :key="row.key">
@@ -617,7 +539,6 @@ const trackTableHeaders = [
                   :style="{ backgroundColor: row.color || store.classColorMap[row.key] || '#0F766E' }"
                 />
                 <span class="font-weight-semibold">{{ row.label || row.key }}</span>
-                <span class="text-caption muted-text mono-text">({{ row.key }})</span>
               </div>
             </td>
             <td class="text-right font-weight-semibold mono-text">
@@ -627,18 +548,16 @@ const trackTableHeaders = [
               <span v-if="trackingEnabled && row.unique_tracks !== null">
                 {{ formatNumber(row.unique_tracks) }}
               </span>
-              <span v-else class="text-caption muted-text">Трекинг выкл.</span>
+              <span v-else class="secondary-text">Выкл.</span>
             </td>
             <td class="text-right mono-text">
               <span v-if="trackingEnabled && roi && row.roi_count !== null">
                 {{ formatNumber(row.roi_count) }}
               </span>
-              <span v-else class="muted-text">—</span>
+              <span v-else class="secondary-text">—</span>
             </td>
-            <td class="text-right">
-              <v-chip size="x-small" variant="flat" class="accent-pill">
-                {{ formatPercent(row.avg_confidence) }}
-              </v-chip>
+            <td class="text-right mono-text font-weight-semibold">
+              {{ formatPercent(row.avg_confidence) }}
             </td>
           </tr>
         </tbody>
@@ -648,41 +567,27 @@ const trackTableHeaders = [
     <!-- Сворачиваемая таблица треков -->
     <v-expansion-panels variant="accordion">
       <v-expansion-panel class="analytics-card" elevation="0">
-        <v-expansion-panel-title class="py-4 px-5">
+        <v-expansion-panel-title class="py-4 px-6">
           <div class="d-flex align-center ga-3 flex-wrap">
             <span class="section-index">05</span>
-            <v-icon size="18" color="primary">mdi-timeline-text-outline</v-icon>
-            <span class="section-title">Детальная таблица треков</span>
-            <v-chip
-              v-if="trackingEnabled"
-              size="small"
-              variant="flat"
-              class="status-chip status-chip--info mono-text"
-            >
-              {{ trackRows.length }} треков
-            </v-chip>
-            <v-chip v-else size="small" variant="flat" class="status-chip status-chip--neutral">
-              Трекинг выключен
-            </v-chip>
+            <span class="section-title">Треки</span>
+            <span class="text-13 secondary-text mono-text font-weight-semibold">
+              {{ trackingEnabled ? trackRows.length : 'Выкл.' }}
+            </span>
           </div>
         </v-expansion-panel-title>
 
-        <v-expansion-panel-text class="px-3 pb-4">
-          <v-alert
-            v-if="!trackingEnabled"
-            type="info"
-            variant="tonal"
-            density="compact"
-          >
-            Для этой задачи трекинг ByteTrack был выключен — индивидуальные треки не формировались.
-          </v-alert>
+        <v-expansion-panel-text class="px-4 pb-4">
+          <div v-if="!trackingEnabled" class="text-14 secondary-text py-2">
+            Трекинг был выключен.
+          </div>
 
           <template v-else>
-            <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
+            <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
               <v-select
                 v-model="trackClassFilter"
                 :items="trackClassFilterOptions"
-                label="Фильтр по классу"
+                label="Класс"
                 density="compact"
                 hide-details
                 style="max-width: 240px"
@@ -694,7 +599,7 @@ const trackTableHeaders = [
                 color="accent"
                 density="compact"
                 hide-details
-                label="Только прошедшие линию / зону"
+                label="Только ROI"
               />
             </div>
 
@@ -704,7 +609,7 @@ const trackTableHeaders = [
               :items-per-page="10"
               density="compact"
               class="analytics-table tabular-nums"
-              no-data-text="Нет треков по выбранным условиям"
+              no-data-text="Нет треков"
             >
               <template #item.track_id="{ item }">
                 <span class="font-weight-semibold mono-text">#{{ item.track_id }}</span>

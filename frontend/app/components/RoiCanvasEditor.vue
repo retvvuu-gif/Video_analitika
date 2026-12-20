@@ -17,31 +17,6 @@ const naturalSize = ref({ width: 1280, height: 720 })
 
 let resizeObserver = null
 
-const modeHint = computed(() => {
-  if (store.roiMode === 'none') {
-    return 'Объекты будут распознаваться по всему кадру без линии и зоны подсчёта.'
-  }
-  if (store.roiMode === 'line') {
-    if (store.roiPoints.length === 0) {
-      return 'Кликните на кадре в 2 точках, чтобы провести линию подсчёта пересечений.'
-    }
-    if (store.roiPoints.length === 1) {
-      return 'Поставьте вторую точку линии. После этого точки можно перетаскивать.'
-    }
-    return 'Линия готова. Вы можете перетаскивать маркеры 1 и 2 для точной настройки.'
-  }
-  if (store.roiMode === 'zone') {
-    if (store.roiClosed) {
-      return `Полигон замкнут (${store.roiPoints.length} вершин). Вершины можно перетаскивать мышкой.`
-    }
-    if (store.roiPoints.length < 3) {
-      return `Кликайте на кадре, чтобы расставить вершины зоны (нужно от 3 до 12 точек, сейчас: ${store.roiPoints.length}).`
-    }
-    return `Точек: ${store.roiPoints.length} из 12. Нажмите «Замкнуть» или кликните по первой точке (1).`
-  }
-  return ''
-})
-
 const canvasStatusBadge = computed(() => {
   if (store.roiMode === 'line') {
     return `Линия · ${store.roiPoints.length}/2`
@@ -49,7 +24,7 @@ const canvasStatusBadge = computed(() => {
   if (store.roiMode === 'zone') {
     return `Зона · ${store.roiPoints.length}/12${store.roiClosed ? ' · замкнута' : ''}`
   }
-  return 'Полный кадр'
+  return ''
 })
 
 function loadPreviewImage(url) {
@@ -75,7 +50,7 @@ function loadPreviewImage(url) {
   img.onerror = () => {
     imageObj.value = null
     imageLoading.value = false
-    imageError.value = 'Не удалось загрузить превью-кадр видео. Проверьте подключение к бэкенду.'
+    imageError.value = 'Не удалось загрузить превью-кадр.'
   }
   img.src = url
 }
@@ -144,7 +119,7 @@ function drawPointMarker(ctx, x, y, index, highlight = false) {
   ctx.stroke()
 
   ctx.fillStyle = '#FFFFFF'
-  ctx.font = '600 10px "JetBrains Mono", monospace'
+  ctx.font = '600 11px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(String(index + 1), x, y + 0.5)
@@ -154,21 +129,21 @@ function drawPointMarker(ctx, x, y, index, highlight = false) {
 function drawBadge(ctx, text, x, y) {
   if (!text) return
   ctx.save()
-  ctx.font = '600 12px Manrope, "Segoe UI", sans-serif'
+  ctx.font = '600 13px Manrope, "Segoe UI", sans-serif'
   const paddingX = 12
   const textWidth = ctx.measureText(text).width
   const boxW = textWidth + paddingX * 2
-  const boxH = 26
+  const boxH = 28
   const left = Math.max(8, x - boxW / 2)
   const top = Math.max(8, y - boxH / 2)
 
-  ctx.fillStyle = 'rgba(17, 18, 20, 0.78)'
+  ctx.fillStyle = 'rgba(17, 18, 20, 0.84)'
   ctx.beginPath()
   ctx.roundRect(left, top, boxW, boxH, 999)
   ctx.fill()
 
   ctx.lineWidth = 1
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)'
   ctx.stroke()
 
   ctx.fillStyle = '#FFFFFF'
@@ -433,11 +408,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <v-card class="analytics-card pa-4 pa-md-6 h-100 d-flex flex-column">
-    <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
+  <!-- 02 Область подсчёта -->
+  <v-card class="analytics-card pa-5 pa-md-6 h-100 d-flex flex-column">
+    <div class="d-flex align-center justify-space-between mb-5 flex-wrap ga-3">
       <div class="d-flex align-center ga-3">
         <span class="section-index">02</span>
-        <span class="section-title">Линия и зона подсчёта (ROI)</span>
+        <span class="section-title">Область подсчёта</span>
       </div>
 
       <v-btn-toggle
@@ -447,14 +423,10 @@ onBeforeUnmount(() => {
         class="segmented-pill"
         @update:model-value="store.setRoiMode($event)"
       >
-        <v-btn value="none" size="small">Без зоны</v-btn>
-        <v-btn value="line" size="small" prepend-icon="mdi-vector-line">Линия подсчёта</v-btn>
-        <v-btn value="zone" size="small" prepend-icon="mdi-vector-polygon">Зона подсчёта</v-btn>
+        <v-btn value="none" size="small">Нет</v-btn>
+        <v-btn value="line" size="small">Линия</v-btn>
+        <v-btn value="zone" size="small">Зона</v-btn>
       </v-btn-toggle>
-    </div>
-
-    <div class="text-caption muted-text mb-3">
-      {{ modeHint }}
     </div>
 
     <v-alert
@@ -462,22 +434,22 @@ onBeforeUnmount(() => {
       type="info"
       variant="tonal"
       density="compact"
-      class="mb-3"
+      class="mb-4"
     >
-      Трекинг ByteTrack выключен: для подсчёта пересечений линии или уникальных объектов в зоне включите трекинг.
+      Включите трекинг для подсчёта по линии или зоне.
     </v-alert>
 
     <!-- Панель управления ROI -->
     <div
-      v-if="store.roiMode !== 'none'"
-      class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3"
+      v-if="store.roiMode !== 'none' && store.currentVideo"
+      class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4"
     >
       <v-text-field
         v-model="store.roiName"
-        label="Название линии / зоны"
+        label="Название"
         density="compact"
         hide-details
-        style="max-width: 280px"
+        style="max-width: 240px"
       />
 
       <div class="d-flex align-center ga-2 flex-wrap">
@@ -485,7 +457,6 @@ onBeforeUnmount(() => {
           v-if="store.roiMode === 'zone'"
           size="small"
           class="accent-tonal-btn"
-          prepend-icon="mdi-check-all"
           :disabled="store.roiPoints.length < 3 || store.roiClosed"
           @click="closePolygon"
         >
@@ -495,7 +466,6 @@ onBeforeUnmount(() => {
         <v-btn
           size="small"
           class="outline-btn"
-          prepend-icon="mdi-undo"
           :disabled="store.roiPoints.length === 0"
           @click="undoLastPoint"
         >
@@ -505,7 +475,6 @@ onBeforeUnmount(() => {
         <v-btn
           size="small"
           class="outline-btn outline-btn--danger"
-          prepend-icon="mdi-eraser"
           :disabled="store.roiPoints.length === 0"
           @click="store.clearRoi()"
         >
@@ -518,31 +487,26 @@ onBeforeUnmount(() => {
     <div ref="containerRef" class="flex-grow-1 d-flex flex-column justify-center">
       <div
         v-if="!store.currentVideo"
-        class="empty-preview d-flex flex-column align-center justify-center text-center pa-5"
+        class="empty-preview d-flex align-center justify-center"
       >
-        <v-icon size="34" color="secondary" class="mb-2">mdi-image-filter-center-focus</v-icon>
-        <div class="text-body-2 font-weight-semibold mb-1">Превью-кадр появится после загрузки видео</div>
-        <div class="text-caption muted-text" style="max-width: 420px">
-          Загрузите собственный файл или нажмите «Загрузить демо-видео», чтобы задать контрольную линию или полигональную зону подсчёта.
-        </div>
+        <v-icon size="28" color="secondary">mdi-image-outline</v-icon>
       </div>
 
-      <div v-else-if="imageLoading" class="empty-preview d-flex flex-column align-center justify-center pa-8">
-        <v-progress-circular indeterminate color="accent" size="34" class="mb-3" />
-        <div class="text-body-2 muted-text">Загружаем превью-кадр…</div>
+      <div v-else-if="imageLoading" class="empty-preview d-flex align-center justify-center pa-8">
+        <v-progress-circular indeterminate color="accent" size="32" />
       </div>
 
       <v-alert v-else-if="imageError" type="error" variant="tonal" class="my-2">
         <div class="d-flex align-center justify-space-between flex-wrap ga-2">
           <span>{{ imageError }}</span>
-          <v-btn size="x-small" class="outline-btn" @click="loadPreviewImage(store.previewUrl)">
+          <v-btn size="small" class="outline-btn" @click="loadPreviewImage(store.previewUrl)">
             Повторить
           </v-btn>
         </div>
       </v-alert>
 
       <div v-show="store.currentVideo && !imageLoading && !imageError" class="roi-canvas-shell">
-        <div class="roi-glass-badge mono-text">
+        <div v-if="canvasStatusBadge" class="roi-glass-badge mono-text">
           {{ canvasStatusBadge }}
         </div>
         <canvas
@@ -564,40 +528,21 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- Статус валидации и нормализованные координаты -->
-    <div v-if="store.roiMode !== 'none'" class="mt-3">
-      <v-alert
-        v-if="!store.roiValidation.valid"
-        type="warning"
-        variant="tonal"
-        density="compact"
-        class="mb-2"
-      >
-        {{ store.roiValidation.message }}
-      </v-alert>
-
-      <div
-        v-if="store.roiPoints.length > 0"
-        class="d-flex align-center flex-wrap ga-2 text-caption muted-text"
-      >
-        <span class="font-weight-semibold">Координаты [0..1]:</span>
-        <v-chip
-          v-for="(pt, idx) in store.roiPoints"
-          :key="idx"
-          size="x-small"
-          variant="flat"
-          class="meta-pill"
-        >
-          {{ idx + 1 }}: ({{ pt.x.toFixed(2) }}, {{ pt.y.toFixed(2) }})
-        </v-chip>
-      </div>
-    </div>
+    <v-alert
+      v-if="store.roiMode !== 'none' && !store.roiValidation.valid"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="mt-4"
+    >
+      {{ store.roiValidation.message }}
+    </v-alert>
   </v-card>
 </template>
 
 <style scoped>
 .empty-preview {
-  min-height: 170px;
+  min-height: 176px;
   border: 1px dashed var(--va-border-strong);
   border-radius: var(--va-radius-media);
   background-color: #F7F8F9;
@@ -611,7 +556,7 @@ onBeforeUnmount(() => {
   pointer-events: none;
   padding: 5px 12px;
   border-radius: var(--va-radius-pill);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #FFFFFF;
   background: var(--va-glass-dark);

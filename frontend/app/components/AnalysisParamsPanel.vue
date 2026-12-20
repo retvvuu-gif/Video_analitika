@@ -1,57 +1,32 @@
 <script setup>
-import { computed } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
 import { formatNumber } from '~/utils/formatters'
 
 const store = useAnalyticsStore()
 
 const strideOptions = [
-  { value: 1, label: '1', hint: 'Каждый кадр (макс. точность)' },
-  { value: 2, label: '2', hint: 'Каждый 2-й кадр (быстрее на CPU)' },
-  { value: 3, label: '3', hint: 'Каждый 3-й кадр (макс. скорость на CPU)' },
+  { value: 1, label: '×1' },
+  { value: 2, label: '×2' },
+  { value: 3, label: '×3' },
 ]
-
-const selectedStrideHint = computed(() => {
-  const found = strideOptions.find((item) => item.value === store.frameStride)
-  return found ? found.hint : `Каждый ${store.frameStride}-й кадр`
-})
 </script>
 
 <template>
-  <!-- 03. Параметры детекции и трекинга (полная ширина под верхним рядом) -->
-  <v-card class="analytics-card pa-4 pa-md-6">
-    <div class="d-flex align-center justify-space-between mb-4 flex-wrap ga-2">
-      <div class="d-flex align-center ga-3">
-        <span class="section-index">03</span>
-        <span class="section-title">Параметры анализа</span>
-      </div>
-
-      <div class="d-flex ga-1">
-        <v-btn size="x-small" variant="text" color="secondary" class="micro-action-btn" @click="store.selectDefaultClasses()">
-          По умолчанию
-        </v-btn>
-        <v-btn size="x-small" variant="text" color="secondary" class="micro-action-btn" @click="store.selectAllClasses()">
-          Все
-        </v-btn>
-        <v-btn size="x-small" variant="text" color="secondary" class="micro-action-btn" @click="store.clearSelectedClasses()">
-          Сброс
-        </v-btn>
-      </div>
+  <!-- 03 Параметры -->
+  <v-card class="analytics-card pa-5 pa-md-6">
+    <div class="d-flex align-center ga-3 mb-5">
+      <span class="section-index">03</span>
+      <span class="section-title">Параметры</span>
     </div>
 
-    <v-row>
-      <!-- Колонка 1: Классы объектов -->
+    <v-row align="center">
+      <!-- Классы объектов -->
       <v-col cols="12" lg="5">
-        <div class="text-caption font-weight-semibold muted-text mb-2 tabular-nums">
-          Классы объектов ({{ store.selectedClasses.length }} из {{ store.classesConfig.classes.length }})
-        </div>
-
         <div class="d-flex flex-wrap ga-2">
           <v-chip
             v-for="cls in store.classesConfig.classes"
             :key="cls.key"
             variant="flat"
-            size="small"
             class="class-chip"
             :class="
               store.selectedClasses.includes(cls.key)
@@ -68,7 +43,7 @@ const selectedStrideHint = computed(() => {
             <v-icon
               v-if="store.selectedClasses.includes(cls.key)"
               end
-              size="14"
+              size="15"
               color="primary"
             >
               mdi-check
@@ -83,17 +58,17 @@ const selectedStrideHint = computed(() => {
           density="compact"
           class="mt-3"
         >
-          Выберите хотя бы один класс объектов для запуска анализа.
+          Выберите хотя бы один класс.
         </v-alert>
       </v-col>
 
-      <!-- Колонка 2: Порог уверенности -->
-      <v-col cols="12" md="6" lg="4">
+      <!-- Порог уверенности -->
+      <v-col cols="12" md="6" lg="3">
         <div class="d-flex align-center justify-space-between mb-1">
-          <span class="text-body-2 font-weight-medium">Порог уверенности (confidence)</span>
-          <v-chip size="small" variant="flat" class="accent-pill">
+          <span class="text-14 font-weight-medium">Порог</span>
+          <span class="text-14 font-weight-semibold mono-text">
             {{ formatNumber(store.confidence, 2) }}
-          </v-chip>
+          </span>
         </div>
         <v-slider
           v-model="store.confidence"
@@ -102,54 +77,40 @@ const selectedStrideHint = computed(() => {
           :step="0.05"
           color="accent"
           hide-details
-          thumb-label
-        >
-          <template #thumb-label="{ modelValue }">
-            {{ formatNumber(modelValue, 2) }}
-          </template>
-        </v-slider>
-        <div class="d-flex justify-space-between text-caption muted-text tabular-nums mb-3">
-          <span>0,10 (больше находок)</span>
-          <span>0,90 (строже)</span>
-        </div>
+        />
+      </v-col>
 
+      <!-- Трекинг -->
+      <v-col cols="6" md="3" lg="2">
         <v-switch
           v-model="store.enableTracking"
           color="accent"
           density="compact"
           hide-details
-          label="Трекинг объектов (ByteTrack)"
+          label="Трекинг"
         />
-        <div class="text-caption muted-text mt-1">
-          {{
-            store.enableTracking
-              ? 'Присваивает уникальный ID каждому объекту и считает пересечения линии/зоны.'
-              : 'Выключен: только покадровые обнаружения (без уникальных треков и ROI).'
-          }}
-        </div>
       </v-col>
 
-      <!-- Колонка 3: Шаг кадров -->
-      <v-col cols="12" md="6" lg="3">
-        <div class="text-body-2 font-weight-medium mb-2">Шаг кадров (frame stride)</div>
-        <v-btn-toggle
-          v-model="store.frameStride"
-          mandatory
-          density="compact"
-          class="segmented-pill mb-2"
-        >
-          <v-btn
-            v-for="opt in strideOptions"
-            :key="opt.value"
-            :value="opt.value"
-            size="small"
-            class="mono-text"
+      <!-- Шаг кадров -->
+      <v-col cols="6" md="3" lg="2">
+        <div class="d-flex flex-column align-start align-lg-end">
+          <span class="text-14 font-weight-medium mb-2">Шаг кадров</span>
+          <v-btn-toggle
+            v-model="store.frameStride"
+            mandatory
+            density="compact"
+            class="segmented-pill"
           >
-            ×{{ opt.label }}
-          </v-btn>
-        </v-btn-toggle>
-        <div class="text-caption muted-text">
-          {{ selectedStrideHint }}. Значения 2 и 3 ускоряют обработку видео на CPU.
+            <v-btn
+              v-for="opt in strideOptions"
+              :key="opt.value"
+              :value="opt.value"
+              size="small"
+              class="mono-text"
+            >
+              {{ opt.label }}
+            </v-btn>
+          </v-btn-toggle>
         </div>
       </v-col>
     </v-row>
@@ -159,12 +120,14 @@ const selectedStrideHint = computed(() => {
 <style scoped>
 .class-chip {
   cursor: pointer;
+  font-size: 13.5px !important;
+  min-height: 32px !important;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .class-chip--unselected {
   background-color: #FFFFFF !important;
-  border: 1px solid #D6D9DF !important;
+  border: 1px solid #C9CED6 !important;
   color: var(--va-text-secondary) !important;
 }
 
@@ -178,9 +141,5 @@ const selectedStrideHint = computed(() => {
   border: 1.5px solid #111214 !important;
   color: #111214 !important;
   font-weight: 600 !important;
-}
-
-.micro-action-btn:hover {
-  color: var(--va-text-primary) !important;
 }
 </style>
