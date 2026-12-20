@@ -1,0 +1,32 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: video-analytics-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - va_storage:/app/storage
+      - va_db:/app/data
+    environment:
+      - VA_DATABASE_URL=sqlite:////app/data/video_analytics.db
+      - VA_DEMO_VIDEO_PATH=/demo/traffic_demo.mp4
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NUXT_PUBLIC_API_BASE: http://localhost:8000
+    container_name: video-analytics-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  va_storage:
+  va_db:

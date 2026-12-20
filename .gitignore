@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# SQLite & runtime uploads/outputs
+backend/storage/uploads/*
+backend/storage/outputs/*
+backend/storage/previews/*
+!backend/storage/uploads/.gitkeep
+!backend/storage/outputs/.gitkeep
+!backend/storage/previews/.gitkeep
+backend/*.db
+backend/*.sqlite3
+
+# Model weights (downloaded automatically on first run)
+*.pt
+*.onnx
+
+# Frontend / Node
+frontend/node_modules/
+frontend/.nuxt/
+frontend/.output/
+frontend/.nitro/
+frontend/.cache/
+frontend/dist/
+
+# Environment & IDE
+.env
+.env.local
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

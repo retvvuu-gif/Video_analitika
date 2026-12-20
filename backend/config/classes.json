@@ -1,0 +1,13 @@
+{
+  "default_confidence": 0.35,
+  "default_classes": ["car", "truck", "bus", "motorcycle", "person", "bicycle"],
+  "classes": [
+    { "id": 2, "key": "car", "label": "Автомобиль", "color": "#2563EB" },
+    { "id": 7, "key": "truck", "label": "Грузовик", "color": "#D97706" },
+    { "id": 5, "key": "bus", "label": "Автобус", "color": "#7C3AED" },
+    { "id": 3, "key": "motorcycle", "label": "Мотоцикл", "color": "#DB2777" },
+    { "id": 0, "key": "person", "label": "Пешеход", "color": "#16A34A" },
+    { "id": 1, "key": "bicycle", "label": "Велосипед", "color": "#0891B2" },
+    { "id": 9, "key": "traffic_light", "label": "Светофор", "color": "#DC2626" }
+  ]
+}
