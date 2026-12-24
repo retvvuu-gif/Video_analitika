@@ -76,9 +76,10 @@ watch(
     <template v-else>
       <v-alert
         v-if="store.jobError"
-        type="warning"
-        variant="tonal"
+        icon="mdi-alert-circle"
+        variant="flat"
         density="compact"
+        class="neutral-alert"
         closable
         @click:close="store.jobError = null"
       >
@@ -217,10 +218,10 @@ watch(
 
           <v-alert
             v-if="videoPlaybackError"
-            type="warning"
-            variant="tonal"
+            icon="mdi-alert-circle"
+            variant="flat"
             density="compact"
-            class="mb-3"
+            class="neutral-alert mb-3"
           >
             Не удалось воспроизвести видео в браузере — откройте файл по кнопке справа.
           </v-alert>

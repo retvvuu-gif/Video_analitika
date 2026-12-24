@@ -1,19 +1,8 @@
 <script setup>
-import { ref } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
-import { formatNumber, getJobStatusMeta } from '~/utils/formatters'
-
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    default: true,
-  },
-})
-
-const emit = defineEmits(['update:modelValue'])
+import { getJobStatusMeta } from '~/utils/formatters'
 
 const store = useAnalyticsStore()
-const jobPendingDelete = ref(null)
 
 function getStatusChipClass(status) {
   switch (status) {
@@ -30,17 +19,6 @@ function getStatusChipClass(status) {
   }
 }
 
-function askDelete(job) {
-  jobPendingDelete.value = job
-}
-
-async function confirmDelete() {
-  if (!jobPendingDelete.value) return
-  const targetId = jobPendingDelete.value.id
-  jobPendingDelete.value = null
-  await store.removeJob(targetId)
-}
-
 function handleSelectJob(jobId) {
   store.selectJob(jobId)
 }
@@ -48,31 +26,12 @@ function handleSelectJob(jobId) {
 
 <template>
   <v-navigation-drawer
-    :model-value="props.modelValue"
+    :model-value="true"
+    permanent
     width="304"
     class="history-drawer"
-    @update:model-value="emit('update:modelValue', $event)"
   >
     <div class="pa-4 d-flex flex-column h-100">
-      <div class="d-flex align-center justify-space-between mb-4">
-        <div class="d-flex align-center ga-2">
-          <span class="section-title">История</span>
-          <span class="text-13 secondary-text mono-text font-weight-semibold">
-            {{ store.jobs.length }}
-          </span>
-        </div>
-
-        <v-btn
-          icon="mdi-refresh"
-          variant="text"
-          size="small"
-          color="primary"
-          title="Обновить"
-          :loading="store.jobsLoading"
-          @click="store.fetchJobs()"
-        />
-      </div>
-
       <v-btn
         variant="outlined"
         height="44"
@@ -127,11 +86,11 @@ function handleSelectJob(jobId) {
                 color="secondary"
                 title="Удалить"
                 :loading="store.deletingJobId === item.id"
-                @click.stop="askDelete(item)"
+                @click.stop="store.removeJob(item.id)"
               />
             </div>
 
-            <div class="mb-2">
+            <div>
               <v-chip
                 size="small"
                 variant="flat"
@@ -153,25 +112,12 @@ function handleSelectJob(jobId) {
               bg-color="#E6F4F1"
               height="3"
               rounded="pill"
-              class="mb-2"
+              class="mt-2"
             />
 
             <div
-              v-if="item.status === 'completed'"
-              class="history-metrics-row text-13 secondary-text mono-text"
-            >
-              <span>Кадры: {{ formatNumber(item.total_frame_detections) }}</span>
-              <span v-if="item.total_unique_tracks !== null">
-                Треки: {{ formatNumber(item.total_unique_tracks) }}
-              </span>
-              <span v-if="item.roi_unique_count !== null">
-                ROI: {{ formatNumber(item.roi_unique_count) }}
-              </span>
-            </div>
-
-            <div
               v-if="item.status === 'failed' && item.error_message"
-              class="text-13 text-error text-truncate"
+              class="text-13 text-error text-truncate mt-2"
               :title="item.error_message"
             >
               {{ item.error_message }}
@@ -180,28 +126,6 @@ function handleSelectJob(jobId) {
         </div>
       </div>
     </div>
-
-    <!-- Подтверждение удаления -->
-    <v-dialog
-      :model-value="Boolean(jobPendingDelete)"
-      max-width="400"
-      @update:model-value="!$event && (jobPendingDelete = null)"
-    >
-      <v-card class="analytics-card pa-6">
-        <div class="section-title mb-2">Удалить задачу?</div>
-        <div class="text-14 secondary-text mb-5">
-          «{{ jobPendingDelete?.filename }}» и её результаты будут удалены.
-        </div>
-        <div class="d-flex justify-end ga-2">
-          <v-btn class="outline-btn" @click="jobPendingDelete = null">
-            Отмена
-          </v-btn>
-          <v-btn color="error" variant="flat" @click="confirmDelete">
-            Удалить
-          </v-btn>
-        </div>
-      </v-card>
-    </v-dialog>
   </v-navigation-drawer>
 </template>
 
@@ -224,12 +148,5 @@ function handleSelectJob(jobId) {
 
 .new-analysis-btn:hover {
   background-color: var(--va-bg-subtle) !important;
-}
-
-.history-metrics-row {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  row-gap: 4px;
 }
 </style>

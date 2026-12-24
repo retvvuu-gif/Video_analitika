@@ -487,9 +487,9 @@ onBeforeUnmount(() => {
     <div ref="containerRef" class="flex-grow-1 d-flex flex-column justify-center">
       <div
         v-if="!store.currentVideo"
-        class="empty-preview d-flex align-center justify-center"
+        class="empty-preview flex-grow-1 d-flex align-center justify-center"
       >
-        <v-icon size="28" color="secondary">mdi-image-outline</v-icon>
+        <v-icon size="32" color="secondary">mdi-image-outline</v-icon>
       </div>
 
       <div v-else-if="imageLoading" class="empty-preview d-flex align-center justify-center pa-8">
@@ -530,10 +530,10 @@ onBeforeUnmount(() => {
 
     <v-alert
       v-if="store.roiMode !== 'none' && !store.roiValidation.valid"
-      type="warning"
-      variant="tonal"
+      icon="mdi-alert-circle"
+      variant="flat"
       density="compact"
-      class="mt-4"
+      class="neutral-alert mt-4"
     >
       {{ store.roiValidation.message }}
     </v-alert>
@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .empty-preview {
-  min-height: 176px;
+  min-height: 220px;
   border: 1px dashed var(--va-border-strong);
   border-radius: var(--va-radius-media);
   background-color: #F7F8F9;

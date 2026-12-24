@@ -28,7 +28,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   const uploadError = ref(null)
 
   // Analysis parameters
-  const selectedClasses = ref([...FALLBACK_CLASSES_CONFIG.default_classes])
+  const selectedClasses = ref(FALLBACK_CLASSES_CONFIG.classes.map((item) => item.key))
   const confidence = ref(FALLBACK_CLASSES_CONFIG.default_confidence)
   const enableTracking = ref(true)
   const frameStride = ref(1)
@@ -228,9 +228,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       const data = await api.getClassesConfig()
       if (data && Array.isArray(data.classes)) {
         classesConfig.value = data
-        if (Array.isArray(data.default_classes) && data.default_classes.length > 0) {
-          selectedClasses.value = [...data.default_classes]
-        }
+        selectedClasses.value = data.classes.map((item) => item.key)
         if (typeof data.default_confidence === 'number') {
           confidence.value = data.default_confidence
         }
@@ -371,9 +369,12 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       return false
     }
 
+    const allClasses = (classesConfig.value.classes || []).map((item) => item.key)
+    const classesToAnalyze = allClasses.length > 0 ? allClasses : [...selectedClasses.value]
+
     const payload = {
       video_id: currentVideo.value.id,
-      classes: [...selectedClasses.value],
+      classes: classesToAnalyze,
       confidence: Number(confidence.value),
       enable_tracking: Boolean(enableTracking.value),
       frame_stride: Number(frameStride.value),

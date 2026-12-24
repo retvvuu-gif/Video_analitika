@@ -36,12 +36,13 @@ async function onDropFile(event) {
 
 <template>
   <!-- 01 Видео -->
-  <v-card class="analytics-card pa-5 pa-md-6 h-100 d-flex flex-column">
-    <div class="d-flex align-center ga-3 mb-5">
-      <span class="section-index">01</span>
-      <span class="section-title">Видео</span>
-    </div>
-
+  <v-card
+    class="analytics-card pa-5 pa-md-6"
+    :class="{ 'video-card--dragging': isDragging }"
+    @dragover.prevent="isDragging = true"
+    @dragleave.prevent="isDragging = false"
+    @drop.prevent="onDropFile"
+  >
     <input
       ref="fileInputRef"
       type="file"
@@ -50,30 +51,34 @@ async function onDropFile(event) {
       @change="onFileSelected"
     />
 
-    <div
-      class="dropzone pa-6 flex-grow-1 d-flex flex-column align-center justify-center"
-      :class="{ 'dropzone--active': isDragging }"
-      @dragover.prevent="isDragging = true"
-      @dragleave.prevent="isDragging = false"
-      @drop.prevent="onDropFile"
-      @click="triggerFileDialog"
-    >
-      <div class="d-flex align-center justify-center flex-wrap ga-3">
+    <div class="d-flex align-center justify-space-between flex-wrap ga-4">
+      <div class="d-flex align-center ga-3 flex-wrap">
+        <span class="section-index">01</span>
+        <span class="section-title">Видео</span>
+        <span
+          v-if="store.currentVideo"
+          class="text-14 secondary-text mono-text ml-2"
+        >
+          {{ store.currentVideo.filename }} · {{ store.currentVideo.width }} × {{ store.currentVideo.height }}
+        </span>
+      </div>
+
+      <div class="d-flex align-center flex-wrap ga-3">
         <v-btn
-          class="cta-btn"
-          height="44"
+          class="cta-btn upload-action-btn"
+          height="48"
           :loading="store.loadingDemo"
           :disabled="store.uploadingVideo || demoUnavailable"
-          @click.stop="store.loadDemo()"
+          @click="store.loadDemo()"
         >
           Демо-видео
         </v-btn>
         <v-btn
-          class="outline-btn px-5"
-          height="44"
+          class="outline-btn upload-action-btn"
+          height="48"
           :loading="store.uploadingVideo"
           :disabled="store.loadingDemo"
-          @click.stop="triggerFileDialog"
+          @click="triggerFileDialog"
         >
           Выбрать файл
         </v-btn>
@@ -82,10 +87,10 @@ async function onDropFile(event) {
 
     <v-alert
       v-if="demoUnavailable"
-      type="info"
-      variant="tonal"
+      icon="mdi-alert-circle"
+      variant="flat"
       density="compact"
-      class="mt-4"
+      class="neutral-alert mt-4"
     >
       Демо-видео недоступно — выберите свой файл.
     </v-alert>
@@ -101,38 +106,17 @@ async function onDropFile(event) {
     >
       {{ store.uploadError }}
     </v-alert>
-
-    <div
-      v-if="store.currentVideo"
-      class="d-flex align-center justify-space-between ga-3 flex-wrap mt-4 pt-4 video-meta-row"
-    >
-      <span class="text-14 font-weight-semibold text-truncate">
-        {{ store.currentVideo.filename }}
-      </span>
-      <span class="text-14 secondary-text mono-text">
-        {{ store.currentVideo.width }} × {{ store.currentVideo.height }}
-      </span>
-    </div>
   </v-card>
 </template>
 
 <style scoped>
-.dropzone {
-  min-height: 176px;
-  border: 1px dashed var(--va-border-strong);
-  border-radius: var(--va-radius-media);
-  background-color: #F7F8F9;
-  cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+.video-card--dragging {
+  border-color: var(--va-accent) !important;
+  background-color: var(--va-accent-soft) !important;
 }
 
-.dropzone:hover,
-.dropzone--active {
-  border-color: var(--va-accent);
-  background-color: var(--va-accent-soft);
-}
-
-.video-meta-row {
-  border-top: 1px solid var(--va-border-subtle);
+.upload-action-btn {
+  padding-inline: 26px !important;
+  font-size: 15px !important;
 }
 </style>

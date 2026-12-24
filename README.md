@@ -105,7 +105,7 @@ docker compose up --build
 ### Запуск автотестов Backend
 ```bash
 cd backend
-.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\python.exe -m pytest -v
 ```
 
 ---
