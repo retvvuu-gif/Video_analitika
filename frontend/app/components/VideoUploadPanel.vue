@@ -1,34 +1,35 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
 import { ALLOWED_VIDEO_EXTENSIONS } from '~/utils/formatters'
 
 const store = useAnalyticsStore()
-const fileInputRef = ref(null)
-const isDragging = ref(false)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const isDragging = ref<boolean>(false)
 
 const acceptString = ALLOWED_VIDEO_EXTENSIONS.join(',')
 
-const demoUnavailable = computed(
+const demoUnavailable = computed<boolean>(
   () => store.health !== null && store.health.demo_available === false
 )
 
-function triggerFileDialog() {
+function triggerFileDialog(): void {
   fileInputRef.value?.click()
 }
 
-async function onFileSelected(event) {
-  const file = event?.target?.files?.[0]
-  if (event?.target) {
-    event.target.value = ''
+async function onFileSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement | null
+  const file = input?.files?.[0]
+  if (input) {
+    input.value = ''
   }
   if (!file) return
   await store.uploadVideoFile(file)
 }
 
-async function onDropFile(event) {
+async function onDropFile(event: DragEvent): Promise<void> {
   isDragging.value = false
-  const file = event?.dataTransfer?.files?.[0]
+  const file = event.dataTransfer?.files?.[0]
   if (!file) return
   await store.uploadVideoFile(file)
 }

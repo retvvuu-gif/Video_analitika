@@ -1,10 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { useAnalyticsStore } from '~/stores/analytics'
+import type { JobStatus } from '~/types/analytics'
 import { getJobStatusMeta } from '~/utils/formatters'
 
 const store = useAnalyticsStore()
 
-function getStatusChipClass(status) {
+function getStatusChipClass(status: JobStatus | string): string {
   switch (status) {
     case 'completed':
       return 'status-chip--success'
@@ -19,7 +20,7 @@ function getStatusChipClass(status) {
   }
 }
 
-function handleSelectJob(jobId) {
+function handleSelectJob(jobId: string): void {
   store.selectJob(jobId)
 }
 </script>

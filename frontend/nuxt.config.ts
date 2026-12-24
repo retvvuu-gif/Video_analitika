@@ -7,6 +7,11 @@ export default defineNuxtConfig({
 
   modules: ['@pinia/nuxt'],
 
+  typescript: {
+    strict: true,
+    typeCheck: false,
+  },
+
   runtimeConfig: {
     public: {
       apiBase: 'http://localhost:8000',

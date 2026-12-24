@@ -1,13 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
 import logoUrl from '~/assets/images/logo.png'
 
 const store = useAnalyticsStore()
 
-const launchIssue = computed(() => {
+const launchIssue = computed<string>(() => {
   if (!store.currentVideo) return ''
-  if (!store.roiValidation.valid) return store.roiValidation.message
+  if (!store.roiValidation.valid) return store.roiValidation.message || ''
   return ''
 })
 

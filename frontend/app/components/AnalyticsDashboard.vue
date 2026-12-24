@@ -1,6 +1,8 @@
-<script setup>
+<script setup lang="ts">
+import type { EChartsOption, SeriesOption, YAXisComponentOption } from 'echarts'
 import { computed, ref, watch } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
+import type { ClassStatsRow, JobDetail, RoiType, TrackRow } from '~/types/analytics'
 import {
   formatNumber,
   formatPercent,
@@ -8,16 +10,15 @@ import {
   getRoiDirectionMeta,
 } from '~/utils/formatters'
 
-const props = defineProps({
-  job: {
-    type: Object,
-    required: true,
-  },
-})
+type BarMetricMode = 'unique_tracks' | 'frame_detections' | 'roi_count'
+
+const props = defineProps<{
+  job: JobDetail
+}>()
 
 const store = useAnalyticsStore()
 
-const ARCHITECTURAL_CLASS_PALETTE = {
+const ARCHITECTURAL_CLASS_PALETTE: Record<string, string> = {
   car: '#111214',
   person: '#0F766E',
   truck: '#475569',
@@ -32,7 +33,7 @@ const ECHARTS_TOOLTIP_STYLE = {
   borderColor: 'rgba(255, 255, 255, 0.14)',
   borderWidth: 1,
   borderRadius: 12,
-  padding: [10, 14],
+  padding: [10, 14] as [number, number],
   textStyle: {
     color: '#FFFFFF',
     fontSize: 13,
@@ -40,31 +41,50 @@ const ECHARTS_TOOLTIP_STYLE = {
   },
 }
 
-const barMetricMode = ref('unique_tracks')
-const timelineByClass = ref(false)
-const trackClassFilter = ref('all')
-const trackOnlyRoi = ref(false)
+const barMetricMode = ref<BarMetricMode>('unique_tracks')
+const timelineByClass = ref<boolean>(false)
+const activeResultClasses = ref<string[]>([])
+const trackOnlyRoi = ref<boolean>(false)
 
 const stats = computed(() => props.job?.stats || null)
-const config = computed(() => props.job?.config || {})
+const config = computed(() => props.job?.config || null)
 const roi = computed(() => config.value?.roi || null)
 
-const trackingEnabled = computed(() => {
+const trackingEnabled = computed<boolean>(() => {
   if (config.value?.enable_tracking === false) return false
   if (stats.value && stats.value.total_unique_tracks === null) return false
   return true
 })
 
-const byClassRows = computed(() => stats.value?.by_class || [])
+const byClassRows = computed<ClassStatsRow[]>(() => stats.value?.by_class || [])
 const timelineRows = computed(() => stats.value?.timeline || [])
-const trackRows = computed(() => stats.value?.tracks || [])
+const trackRows = computed<TrackRow[]>(() => stats.value?.tracks || [])
 
-const detectedClassesCount = computed(() =>
-  byClassRows.value.filter((row) => Number(row.frame_detections) > 0).length
+// Показываем в фильтрах только реально найденные классы (если 0 — кнопка отсутствует)
+const detectedClassRows = computed<ClassStatsRow[]>(() =>
+  byClassRows.value.filter((row) => Number(row.frame_detections) > 0)
 )
 
-const totalSelectedClassesCount = computed(() =>
+const isFilteredByClass = computed<boolean>(
+  () => activeResultClasses.value.length > 0 && activeResultClasses.value.length < detectedClassRows.value.length
+)
+
+const visibleClassRows = computed<ClassStatsRow[]>(() => {
+  if (!isFilteredByClass.value) return detectedClassRows.value
+  const allowed = new Set(activeResultClasses.value)
+  return detectedClassRows.value.filter((row) => allowed.has(row.key))
+})
+
+const totalSelectedClassesCount = computed<number>(() =>
   Math.max(config.value?.classes?.length || 0, byClassRows.value.length)
+)
+
+watch(
+  () => props.job?.id,
+  () => {
+    activeResultClasses.value = []
+    trackOnlyRoi.value = false
+  }
 )
 
 watch(
@@ -75,17 +95,83 @@ watch(
   { immediate: true }
 )
 
-const roiCardTitle = computed(() => {
+function toggleResultClass(key: string): void {
+  const idx = activeResultClasses.value.indexOf(key)
+  if (idx >= 0) {
+    activeResultClasses.value.splice(idx, 1)
+  } else {
+    activeResultClasses.value.push(key)
+  }
+}
+
+function resetResultClassFilter(): void {
+  activeResultClasses.value = []
+}
+
+function getFilterChipCount(row: ClassStatsRow): number {
+  if (trackingEnabled.value && row.unique_tracks !== null) {
+    return row.unique_tracks
+  }
+  return row.frame_detections
+}
+
+// Пересчёт KPI под выбранные фильтры классов
+const filteredTotalDetections = computed<number>(() => {
+  if (!isFilteredByClass.value) {
+    return stats.value?.total_frame_detections ?? 0
+  }
+  return visibleClassRows.value.reduce((acc, row) => acc + Number(row.frame_detections || 0), 0)
+})
+
+const filteredUniqueTracks = computed<number | null>(() => {
+  if (!trackingEnabled.value) return null
+  if (!isFilteredByClass.value) {
+    return stats.value?.total_unique_tracks ?? 0
+  }
+  return visibleClassRows.value.reduce((acc, row) => acc + Number(row.unique_tracks || 0), 0)
+})
+
+const filteredRoiStats = computed<{
+  total: number | null
+  inCount: number
+  outCount: number
+}>(() => {
+  if (!roi.value || !trackingEnabled.value || stats.value?.roi_unique_count === null) {
+    return { total: null, inCount: 0, outCount: 0 }
+  }
+  if (!isFilteredByClass.value) {
+    return {
+      total: stats.value?.roi_unique_count ?? 0,
+      inCount: stats.value?.roi_crossings_in ?? 0,
+      outCount: stats.value?.roi_crossings_out ?? 0,
+    }
+  }
+  const allowed = new Set(activeResultClasses.value)
+  const matchingRoiTracks = trackRows.value.filter(
+    (tr) => tr.crossed_roi && allowed.has(tr.class_key)
+  )
+  return {
+    total: matchingRoiTracks.length,
+    inCount: matchingRoiTracks.filter((tr) => tr.roi_direction === 'in').length,
+    outCount: matchingRoiTracks.filter((tr) => tr.roi_direction === 'out').length,
+  }
+})
+
+const roiCardTitle = computed<string>(() => {
   if (roi.value?.type === 'line') return 'Пересечения линии'
   if (roi.value?.type === 'zone') return 'В зоне подсчёта'
   return 'Область подсчёта'
 })
 
-function getChartClassColor(key, fallback) {
+function getChartClassColor(key: string, fallback?: string): string {
   return ARCHITECTURAL_CLASS_PALETTE[key] || fallback || '#0F766E'
 }
 
-function getTrackDirectionChipClass(direction, crossedRoi, roiType) {
+function getTrackDirectionChipClass(
+  direction: string | null | undefined,
+  crossedRoi: boolean,
+  roiType: RoiType | null | undefined
+): string {
   const meta = getRoiDirectionMeta(direction, crossedRoi, roiType)
   if (meta.color === 'success') return 'status-chip--success'
   if (meta.color === 'warning') return 'status-chip--warning'
@@ -93,12 +179,15 @@ function getTrackDirectionChipClass(direction, crossedRoi, roiType) {
   return 'status-chip--neutral'
 }
 
-// График 1: Статистика по классам (одна ось Y, контрастный текст >= 13px)
-const classBarOption = computed(() => {
-  const rows = byClassRows.value
+// График 1: Статистика по классам (с учётом выбранных фильтров)
+const classBarOption = computed<EChartsOption>(() => {
+  const rows = visibleClassRows.value
   const labels = rows.map((row) => row.label || row.key)
 
-  const metricMetaMap = {
+  const metricMetaMap: Record<
+    BarMetricMode,
+    { title: string; axisName: string; field: keyof Pick<ClassStatsRow, 'frame_detections' | 'unique_tracks' | 'roi_count'> }
+  > = {
     frame_detections: {
       title: 'Обнаружения',
       axisName: 'Обнаружений',
@@ -116,7 +205,7 @@ const classBarOption = computed(() => {
     },
   }
 
-  const effectiveMode =
+  const effectiveMode: BarMetricMode =
     barMetricMode.value === 'roi_count' && (!trackingEnabled.value || !roi.value)
       ? trackingEnabled.value
         ? 'unique_tracks'
@@ -125,7 +214,7 @@ const classBarOption = computed(() => {
         ? 'frame_detections'
         : barMetricMode.value
 
-  const metricMeta = metricMetaMap[effectiveMode] || metricMetaMap.frame_detections
+  const metricMeta = metricMetaMap[effectiveMode]
 
   return {
     textStyle: {
@@ -182,27 +271,32 @@ const classBarOption = computed(() => {
           color: '#111214',
           fontWeight: 700,
           fontSize: 13,
-          formatter: ({ value }) => formatNumber(value),
+          formatter: (params: unknown) => {
+            const p = params as { value?: number }
+            return formatNumber(p.value)
+          },
         },
-        data: rows.map((row) => row[metricMeta.field] ?? 0),
+        data: rows.map((row) => Number(row[metricMeta.field] ?? 0)),
       },
     ],
   }
 })
 
-// График 2: Динамика по секундам (контрастный текст >= 13px)
-const timelineChartOption = computed(() => {
+// График 2: Динамика по секундам (с чистой непересекающейся легендой)
+const timelineChartOption = computed<EChartsOption>(() => {
   const rows = timelineRows.value
   const xData = rows.map((item) => `${item.second} с`)
   const hasRoiCumulative =
+    !isFilteredByClass.value &&
     Boolean(roi.value) &&
     trackingEnabled.value &&
     rows.some((item) => item.roi_cumulative !== null && item.roi_cumulative !== undefined)
 
-  const yAxis = [
+  const yAxis: YAXisComponentOption[] = [
     {
       type: 'value',
       name: 'В кадре',
+      nameGap: 14,
       nameTextStyle: { color: '#374151', fontSize: 13 },
       axisTick: { show: false },
       axisLine: { show: false },
@@ -215,6 +309,7 @@ const timelineChartOption = computed(() => {
     yAxis.push({
       type: 'value',
       name: 'ROI',
+      nameGap: 14,
       nameTextStyle: { color: '#92400E', fontSize: 13 },
       axisTick: { show: false },
       axisLine: { show: false },
@@ -223,10 +318,10 @@ const timelineChartOption = computed(() => {
     })
   }
 
-  const series = []
+  const series: SeriesOption[] = []
 
-  if (timelineByClass.value && byClassRows.value.length > 0) {
-    for (const cls of byClassRows.value) {
+  if ((timelineByClass.value || isFilteredByClass.value) && visibleClassRows.value.length > 0) {
+    for (const cls of visibleClassRows.value) {
       const color = getChartClassColor(cls.key, cls.color || store.classColorMap[cls.key])
       series.push({
         name: cls.label || cls.key,
@@ -234,7 +329,7 @@ const timelineChartOption = computed(() => {
         smooth: 0.3,
         showSymbol: false,
         yAxisIndex: 0,
-        lineStyle: { width: 2, color },
+        lineStyle: { width: 2.2, color },
         itemStyle: { color },
         areaStyle: { opacity: 0.08, color },
         data: rows.map((item) => item.by_class?.[cls.key] ?? 0),
@@ -306,13 +401,16 @@ const timelineChartOption = computed(() => {
       ...ECHARTS_TOOLTIP_STYLE,
     },
     legend: {
-      top: 4,
+      type: 'scroll',
+      top: 0,
+      left: 'center',
+      itemGap: 18,
       textStyle: { color: '#374151', fontSize: 13 },
     },
     grid: {
-      left: 52,
+      left: 54,
       right: hasRoiCumulative ? 56 : 24,
-      top: 48,
+      top: 62,
       bottom: 38,
     },
     xAxis: {
@@ -328,25 +426,11 @@ const timelineChartOption = computed(() => {
   }
 })
 
-// Фильтрация таблицы треков
-const trackClassFilterOptions = computed(() => {
-  const options = [{ title: 'Все классы', value: 'all' }]
-  const seen = new Set()
-  for (const track of trackRows.value) {
-    if (!seen.has(track.class_key)) {
-      seen.add(track.class_key)
-      options.push({
-        title: track.class_label || store.classLabelMap[track.class_key] || track.class_key,
-        value: track.class_key,
-      })
-    }
-  }
-  return options
-})
-
-const filteredTracks = computed(() => {
+// Фильтрация таблицы треков по выбранным классам и ROI
+const filteredTracks = computed<TrackRow[]>(() => {
+  const allowed = isFilteredByClass.value ? new Set(activeResultClasses.value) : null
   return trackRows.value.filter((track) => {
-    if (trackClassFilter.value !== 'all' && track.class_key !== trackClassFilter.value) {
+    if (allowed && !allowed.has(track.class_key)) {
       return false
     }
     if (trackOnlyRoi.value && !track.crossed_roi) {
@@ -369,6 +453,48 @@ const trackTableHeaders = [
 
 <template>
   <div v-if="stats" class="d-flex flex-column ga-5">
+    <!-- Фильтр по реально найденным на видео классам (если 0 — чип отсутствует) -->
+    <v-card v-if="detectedClassRows.length > 0" class="analytics-card pa-4 px-md-6">
+      <div class="d-flex align-center justify-space-between flex-wrap ga-3">
+        <div class="d-flex align-center flex-wrap ga-2">
+          <v-chip
+            variant="flat"
+            class="filter-chip"
+            :class="!isFilteredByClass ? 'filter-chip--active' : 'filter-chip--idle'"
+            @click="resetResultClassFilter"
+          >
+            Все классы
+          </v-chip>
+
+          <v-chip
+            v-for="row in detectedClassRows"
+            :key="row.key"
+            variant="flat"
+            class="filter-chip"
+            :class="
+              activeResultClasses.includes(row.key)
+                ? 'filter-chip--active'
+                : 'filter-chip--idle'
+            "
+            @click="toggleResultClass(row.key)"
+          >
+            <span
+              class="color-dot mr-2"
+              :style="{ backgroundColor: row.color || store.classColorMap[row.key] || '#0F766E' }"
+            />
+            <span>{{ row.label || row.key }}</span>
+            <span class="mono-text ml-2 filter-chip__count">
+              {{ formatNumber(getFilterChipCount(row)) }}
+            </span>
+          </v-chip>
+        </div>
+
+        <span class="text-13 secondary-text mono-text font-weight-semibold">
+          Найдено классов: {{ detectedClassRows.length }} из {{ totalSelectedClassesCount }}
+        </span>
+      </div>
+    </v-card>
+
     <!-- 4 чистые KPI-карточки -->
     <v-row dense>
       <!-- KPI 1 -->
@@ -376,7 +502,7 @@ const trackTableHeaders = [
         <v-card class="kpi-card pa-6">
           <div class="kpi-label mb-3">Обнаружения</div>
           <div class="kpi-value">
-            {{ formatNumber(stats.total_frame_detections) }}
+            {{ formatNumber(filteredTotalDetections) }}
           </div>
         </v-card>
       </v-col>
@@ -386,7 +512,7 @@ const trackTableHeaders = [
         <v-card class="kpi-card pa-6" :class="{ 'kpi-card--accent': trackingEnabled }">
           <div class="kpi-label mb-3">Уникальные объекты</div>
           <div v-if="trackingEnabled" class="kpi-value">
-            {{ formatNumber(stats.total_unique_tracks) }}
+            {{ formatNumber(filteredUniqueTracks) }}
           </div>
           <div v-else class="kpi-state-value mt-2">
             Трекинг выключен
@@ -402,15 +528,15 @@ const trackTableHeaders = [
           <div v-if="!roi" class="kpi-state-value mt-2">
             Не задана
           </div>
-          <div v-else-if="!trackingEnabled || stats.roi_unique_count === null" class="kpi-state-value mt-2">
+          <div v-else-if="!trackingEnabled || filteredRoiStats.total === null" class="kpi-state-value mt-2">
             Трекинг выключен
           </div>
           <template v-else>
             <div class="kpi-value">
-              {{ formatNumber(stats.roi_unique_count) }}
+              {{ formatNumber(filteredRoiStats.total) }}
             </div>
             <div v-if="roi.type === 'line'" class="kpi-subline mt-2">
-              Вход {{ formatNumber(stats.roi_crossings_in ?? 0) }} · Выход {{ formatNumber(stats.roi_crossings_out ?? 0) }}
+              Вход {{ formatNumber(filteredRoiStats.inCount) }} · Выход {{ formatNumber(filteredRoiStats.outCount) }}
             </div>
           </template>
         </v-card>
@@ -461,7 +587,7 @@ const trackTableHeaders = [
           </div>
 
           <div
-            v-if="byClassRows.length === 0"
+            v-if="visibleClassRows.length === 0"
             class="d-flex align-center justify-center secondary-text text-14"
             style="height: 300px"
           >
@@ -481,6 +607,7 @@ const trackTableHeaders = [
             </div>
 
             <v-switch
+              v-if="!isFilteredByClass"
               v-model="timelineByClass"
               color="accent"
               density="compact"
@@ -509,7 +636,7 @@ const trackTableHeaders = [
           <span class="section-title">Сводка по классам</span>
         </div>
         <span class="text-13 secondary-text mono-text font-weight-semibold">
-          Обнаружено классов: {{ detectedClassesCount }} из {{ totalSelectedClassesCount }}
+          Показано: {{ visibleClassRows.length }} из {{ detectedClassRows.length }}
         </span>
       </div>
 
@@ -526,12 +653,12 @@ const trackTableHeaders = [
           </tr>
         </thead>
         <tbody>
-          <tr v-if="byClassRows.length === 0">
+          <tr v-if="visibleClassRows.length === 0">
             <td colspan="5" class="text-center secondary-text py-6">
               Обнаружения отсутствуют
             </td>
           </tr>
-          <tr v-for="row in byClassRows" :key="row.key">
+          <tr v-for="row in visibleClassRows" :key="row.key">
             <td>
               <div class="d-flex align-center ga-2">
                 <span
@@ -572,7 +699,7 @@ const trackTableHeaders = [
             <span class="section-index">05</span>
             <span class="section-title">Треки</span>
             <span class="text-13 secondary-text mono-text font-weight-semibold">
-              {{ trackingEnabled ? trackRows.length : 'Выкл.' }}
+              {{ trackingEnabled ? filteredTracks.length : 'Выкл.' }}
             </span>
           </div>
         </v-expansion-panel-title>
@@ -583,18 +710,8 @@ const trackTableHeaders = [
           </div>
 
           <template v-else>
-            <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
-              <v-select
-                v-model="trackClassFilter"
-                :items="trackClassFilterOptions"
-                label="Класс"
-                density="compact"
-                hide-details
-                style="max-width: 240px"
-              />
-
+            <div v-if="roi" class="d-flex align-center justify-end mb-4">
               <v-switch
-                v-if="roi"
                 v-model="trackOnlyRoi"
                 color="accent"
                 density="compact"
@@ -660,3 +777,35 @@ const trackTableHeaders = [
     </v-expansion-panels>
   </div>
 </template>
+
+<style scoped>
+.filter-chip {
+  cursor: pointer;
+  font-size: 13.5px !important;
+  min-height: 34px !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.filter-chip--idle {
+  background-color: #FFFFFF !important;
+  border: 1px solid #C9CED6 !important;
+  color: var(--va-text-secondary) !important;
+}
+
+.filter-chip--idle:hover {
+  border-color: var(--va-border-dark) !important;
+  color: var(--va-text-primary) !important;
+}
+
+.filter-chip--active {
+  background-color: #EEF0F2 !important;
+  border: 1.5px solid #111214 !important;
+  color: #111214 !important;
+  font-weight: 600 !important;
+}
+
+.filter-chip__count {
+  font-size: 12.5px;
+  color: var(--va-text-secondary);
+}
+</style>

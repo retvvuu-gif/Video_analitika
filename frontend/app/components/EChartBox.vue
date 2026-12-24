@@ -1,25 +1,29 @@
-<script setup>
+<script setup lang="ts">
 import * as echarts from 'echarts'
+import type { ECharts, EChartsOption } from 'echarts'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const props = defineProps({
-  option: {
-    type: Object,
-    required: true,
-  },
-  height: {
-    type: String,
-    default: '320px',
-  },
-})
+const props = withDefaults(
+  defineProps<{
+    option: EChartsOption
+    height?: string
+  }>(),
+  {
+    height: '320px',
+  }
+)
 
-const containerRef = ref(null)
-let chartInstance = null
-let resizeObserver = null
+const containerRef = ref<HTMLDivElement | null>(null)
+let chartInstance: ECharts | null = null
+let resizeObserver: ResizeObserver | null = null
 
-function renderChart() {
+function renderChart(): void {
   if (!chartInstance || !props.option) return
   chartInstance.setOption(props.option, { notMerge: true })
+}
+
+function handleWindowResize(): void {
+  chartInstance?.resize()
 }
 
 onMounted(() => {
@@ -36,10 +40,6 @@ onMounted(() => {
     window.addEventListener('resize', handleWindowResize)
   }
 })
-
-function handleWindowResize() {
-  chartInstance?.resize()
-}
 
 watch(
   () => props.option,

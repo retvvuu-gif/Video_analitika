@@ -1,8 +1,23 @@
-export const ALLOWED_VIDEO_EXTENSIONS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
+import type {
+  ClassesConfig,
+  FileValidationResult,
+  JobStatus,
+  RoiDirectionMeta,
+  RoiType,
+  StatusMeta,
+} from '~/types/analytics'
+
+export const ALLOWED_VIDEO_EXTENSIONS: readonly string[] = [
+  '.mp4',
+  '.avi',
+  '.mov',
+  '.mkv',
+  '.webm',
+]
 export const MAX_VIDEO_SIZE_MB = 200
 export const MAX_VIDEO_SIZE_BYTES = MAX_VIDEO_SIZE_MB * 1024 * 1024
 
-export const FALLBACK_CLASSES_CONFIG = {
+export const FALLBACK_CLASSES_CONFIG: ClassesConfig = {
   default_confidence: 0.35,
   default_classes: ['car', 'truck', 'bus', 'motorcycle', 'person', 'bicycle'],
   classes: [
@@ -16,7 +31,7 @@ export const FALLBACK_CLASSES_CONFIG = {
   ],
 }
 
-export function validateVideoFile(file) {
+export function validateVideoFile(file: File | null | undefined): FileValidationResult {
   if (!file) {
     return { ok: false, error: 'Выберите видеофайл для загрузки.' }
   }
@@ -40,7 +55,7 @@ export function validateVideoFile(file) {
   return { ok: true, error: null }
 }
 
-export function formatNumber(value, digits = 0) {
+export function formatNumber(value: number | string | null | undefined, digits = 0): string {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return '—'
   }
@@ -50,14 +65,14 @@ export function formatNumber(value, digits = 0) {
   }).format(Number(value))
 }
 
-export function formatPercent(value) {
+export function formatPercent(value: number | string | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return '—'
   }
   return `${Math.round(Number(value) * 100)}%`
 }
 
-export function formatDuration(seconds) {
+export function formatDuration(seconds: number | string | null | undefined): string {
   if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) {
     return '—'
   }
@@ -70,14 +85,14 @@ export function formatDuration(seconds) {
   return `${mins} мин ${String(secs).padStart(2, '0')} с`
 }
 
-export function formatSeconds(seconds) {
+export function formatSeconds(seconds: number | string | null | undefined): string {
   if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) {
     return '—'
   }
   return `${Number(seconds).toFixed(1)} с`
 }
 
-export function formatDateTime(isoString) {
+export function formatDateTime(isoString: string | null | undefined): string {
   if (!isoString) return '—'
   const date = new Date(isoString)
   if (Number.isNaN(date.getTime())) return isoString
@@ -89,7 +104,7 @@ export function formatDateTime(isoString) {
   }).format(date)
 }
 
-export function getJobStatusMeta(status) {
+export function getJobStatusMeta(status: JobStatus | string | null | undefined): StatusMeta {
   switch (status) {
     case 'queued':
       return { label: 'В очереди', color: 'info', icon: 'mdi-clock-outline' }
@@ -104,13 +119,17 @@ export function getJobStatusMeta(status) {
   }
 }
 
-export function getRoiTypeLabel(roiType) {
+export function getRoiTypeLabel(roiType: RoiType | null | undefined): string {
   if (roiType === 'line') return 'Линия'
   if (roiType === 'zone') return 'Зона'
   return 'Без зоны'
 }
 
-export function getRoiDirectionMeta(direction, crossedRoi, roiType) {
+export function getRoiDirectionMeta(
+  direction: string | null | undefined,
+  crossedRoi: boolean,
+  roiType: RoiType | null | undefined
+): RoiDirectionMeta {
   if (!crossedRoi) {
     return { label: 'Нет', color: 'default' }
   }
@@ -126,6 +145,6 @@ export function getRoiDirectionMeta(direction, crossedRoi, roiType) {
   return { label: 'Да', color: 'primary' }
 }
 
-export function clampNormalized(value) {
+export function clampNormalized(value: number): number {
   return Math.min(1, Math.max(0, Number(Number(value).toFixed(4))))
 }

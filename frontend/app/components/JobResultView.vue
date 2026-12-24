@@ -1,15 +1,15 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
 import { formatDuration, getJobStatusMeta } from '~/utils/formatters'
 
 const store = useAnalyticsStore()
 const api = useApi()
-const videoPlaybackError = ref(false)
+const videoPlaybackError = ref<boolean>(false)
 
 const job = computed(() => store.currentJob)
 const statusMeta = computed(() => getJobStatusMeta(job.value?.status))
-const statusChipClass = computed(() => {
+const statusChipClass = computed<string>(() => {
   switch (job.value?.status) {
     case 'completed':
       return 'status-chip--success'
@@ -24,12 +24,12 @@ const statusChipClass = computed(() => {
   }
 })
 
-const outputVideoUrl = computed(() => {
+const outputVideoUrl = computed<string>(() => {
   if (!job.value || job.value.status !== 'completed') return ''
   return api.getJobVideoUrl(job.value)
 })
 
-const progressValue = computed(() => {
+const progressValue = computed<number>(() => {
   const raw = Number(job.value?.progress ?? 0)
   return Math.min(100, Math.max(0, Math.round(raw)))
 })
@@ -139,15 +139,6 @@ watch(
                 CSV
               </v-btn>
             </template>
-
-            <v-btn
-              size="small"
-              height="38"
-              class="cta-btn px-5"
-              @click="store.openSetup()"
-            >
-              Новый анализ
-            </v-btn>
           </div>
         </div>
       </v-card>

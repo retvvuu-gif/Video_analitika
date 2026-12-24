@@ -1,5 +1,19 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import type {
+  ActiveTab,
+  ClassesConfig,
+  CreateJobPayload,
+  ExportFormat,
+  HealthResponse,
+  JobDetail,
+  JobSummary,
+  NormalizedPoint,
+  RoiConfig,
+  RoiMode,
+  RoiValidationResult,
+  VideoInfo,
+} from '~/types/analytics'
 import { FALLBACK_CLASSES_CONFIG, validateVideoFile } from '~/utils/formatters'
 
 const POLL_INTERVAL_MS = 1500
@@ -8,76 +22,76 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   const api = useApi()
 
   // Backend health
-  const health = ref(null)
-  const backendOnline = ref(false)
-  const healthLoading = ref(false)
-  const healthError = ref(null)
+  const health = ref<HealthResponse | null>(null)
+  const backendOnline = ref<boolean>(false)
+  const healthLoading = ref<boolean>(false)
+  const healthError = ref<string | null>(null)
 
   // Classes config
-  const classesConfig = ref({
+  const classesConfig = ref<ClassesConfig>({
     default_confidence: FALLBACK_CLASSES_CONFIG.default_confidence,
     default_classes: [...FALLBACK_CLASSES_CONFIG.default_classes],
     classes: FALLBACK_CLASSES_CONFIG.classes.map((item) => ({ ...item })),
   })
-  const classesLoading = ref(false)
+  const classesLoading = ref<boolean>(false)
 
   // Current video & upload
-  const currentVideo = ref(null)
-  const uploadingVideo = ref(false)
-  const loadingDemo = ref(false)
-  const uploadError = ref(null)
+  const currentVideo = ref<VideoInfo | null>(null)
+  const uploadingVideo = ref<boolean>(false)
+  const loadingDemo = ref<boolean>(false)
+  const uploadError = ref<string | null>(null)
 
   // Analysis parameters
-  const selectedClasses = ref(FALLBACK_CLASSES_CONFIG.classes.map((item) => item.key))
-  const confidence = ref(FALLBACK_CLASSES_CONFIG.default_confidence)
-  const enableTracking = ref(true)
-  const frameStride = ref(1)
+  const selectedClasses = ref<string[]>(FALLBACK_CLASSES_CONFIG.classes.map((item) => item.key))
+  const confidence = ref<number>(FALLBACK_CLASSES_CONFIG.default_confidence)
+  const enableTracking = ref<boolean>(true)
+  const frameStride = ref<number>(1)
 
   // ROI editor state
-  const roiMode = ref('none') // 'none' | 'line' | 'zone'
-  const roiName = ref('Контрольная линия')
-  const roiPoints = ref([])
-  const roiClosed = ref(false)
+  const roiMode = ref<RoiMode>('none')
+  const roiName = ref<string>('Контрольная линия')
+  const roiPoints = ref<NormalizedPoint[]>([])
+  const roiClosed = ref<boolean>(false)
 
   // Jobs history & active job
-  const jobs = ref([])
-  const jobsLoading = ref(false)
-  const jobsError = ref(null)
+  const jobs = ref<JobSummary[]>([])
+  const jobsLoading = ref<boolean>(false)
+  const jobsError = ref<string | null>(null)
 
-  const selectedJobId = ref(null)
-  const currentJob = ref(null)
-  const jobLoading = ref(false)
-  const startingJob = ref(false)
-  const jobError = ref(null)
-  const exportError = ref(null)
-  const exportingFormat = ref(null)
-  const deletingJobId = ref(null)
+  const selectedJobId = ref<string | null>(null)
+  const currentJob = ref<JobDetail | null>(null)
+  const jobLoading = ref<boolean>(false)
+  const startingJob = ref<boolean>(false)
+  const jobError = ref<string | null>(null)
+  const exportError = ref<string | null>(null)
+  const exportingFormat = ref<ExportFormat | null>(null)
+  const deletingJobId = ref<string | null>(null)
 
   // UI navigation
-  const activeTab = ref('setup') // 'setup' | 'results'
+  const activeTab = ref<ActiveTab>('setup')
 
   // Polling internals
-  const isPolling = ref(false)
-  let pollTimer = null
-  let pollJobId = null
+  const isPolling = ref<boolean>(false)
+  let pollTimer: ReturnType<typeof setTimeout> | null = null
+  let pollJobId: string | null = null
 
-  const classColorMap = computed(() => {
-    const map = {}
+  const classColorMap = computed<Record<string, string>>(() => {
+    const map: Record<string, string> = {}
     for (const cls of classesConfig.value.classes || []) {
       map[cls.key] = cls.color
     }
     return map
   })
 
-  const classLabelMap = computed(() => {
-    const map = {}
+  const classLabelMap = computed<Record<string, string>>(() => {
+    const map: Record<string, string> = {}
     for (const cls of classesConfig.value.classes || []) {
       map[cls.key] = cls.label
     }
     return map
   })
 
-  const roiValidation = computed(() => {
+  const roiValidation = computed<RoiValidationResult>(() => {
     if (roiMode.value === 'none') {
       return { valid: true, message: null }
     }
@@ -108,7 +122,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     return { valid: true, message: null }
   })
 
-  const roiPayload = computed(() => {
+  const roiPayload = computed<RoiConfig | null>(() => {
     if (roiMode.value === 'none' || !roiValidation.value.valid) {
       return null
     }
@@ -121,7 +135,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   })
 
-  const canStartAnalysis = computed(() => {
+  const canStartAnalysis = computed<boolean>(() => {
     return Boolean(
       currentVideo.value &&
         selectedClasses.value.length > 0 &&
@@ -132,14 +146,14 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     )
   })
 
-  const isCurrentJobRunning = computed(() => {
+  const isCurrentJobRunning = computed<boolean>(() => {
     const status = currentJob.value?.status
     return status === 'queued' || status === 'processing'
   })
 
-  const previewUrl = computed(() => api.getPreviewUrl(currentVideo.value))
+  const previewUrl = computed<string>(() => api.getPreviewUrl(currentVideo.value))
 
-  function stopPolling() {
+  function stopPolling(): void {
     if (pollTimer !== null) {
       clearTimeout(pollTimer)
       pollTimer = null
@@ -148,7 +162,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     isPolling.value = false
   }
 
-  function scheduleNextPoll(jobId) {
+  function scheduleNextPoll(jobId: string): void {
     if (pollJobId !== jobId) return
     pollTimer = setTimeout(async () => {
       if (pollJobId !== jobId) return
@@ -173,7 +187,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }, POLL_INTERVAL_MS)
   }
 
-  function startPolling(jobId) {
+  function startPolling(jobId: string): void {
     stopPolling()
     if (!jobId) return
     pollJobId = jobId
@@ -181,10 +195,10 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     scheduleNextPoll(jobId)
   }
 
-  function syncJobSummaryFromDetail(detail) {
+  function syncJobSummaryFromDetail(detail: JobDetail): void {
     if (!detail?.id) return
     const idx = jobs.value.findIndex((item) => item.id === detail.id)
-    const summaryPatch = {
+    const summaryPatch: JobSummary = {
       id: detail.id,
       video_id: detail.video_id,
       filename: detail.filename,
@@ -206,7 +220,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function checkHealth() {
+  async function checkHealth(): Promise<void> {
     healthLoading.value = true
     try {
       const data = await api.getHealth()
@@ -222,7 +236,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function fetchClasses() {
+  async function fetchClasses(): Promise<void> {
     classesLoading.value = true
     try {
       const data = await api.getClassesConfig()
@@ -240,7 +254,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function fetchJobs({ silent = false } = {}) {
+  async function fetchJobs({ silent = false }: { silent?: boolean } = {}): Promise<void> {
     if (!silent) {
       jobsLoading.value = true
     }
@@ -259,16 +273,16 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function init() {
+  async function init(): Promise<void> {
     await Promise.allSettled([checkHealth(), fetchClasses(), fetchJobs()])
   }
 
-  function resetRoiPoints() {
+  function resetRoiPoints(): void {
     roiPoints.value = []
     roiClosed.value = false
   }
 
-  function setRoiMode(mode) {
+  function setRoiMode(mode: RoiMode): void {
     roiMode.value = mode
     roiPoints.value = []
     roiClosed.value = false
@@ -279,17 +293,17 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  function setRoiPoints(points, closed = false) {
+  function setRoiPoints(points: NormalizedPoint[], closed = false): void {
     roiPoints.value = points
     roiClosed.value = closed
   }
 
-  function clearRoi() {
+  function clearRoi(): void {
     roiPoints.value = []
     roiClosed.value = false
   }
 
-  function toggleClass(key) {
+  function toggleClass(key: string): void {
     const idx = selectedClasses.value.indexOf(key)
     if (idx >= 0) {
       selectedClasses.value.splice(idx, 1)
@@ -298,19 +312,19 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  function selectAllClasses() {
+  function selectAllClasses(): void {
     selectedClasses.value = (classesConfig.value.classes || []).map((c) => c.key)
   }
 
-  function selectDefaultClasses() {
+  function selectDefaultClasses(): void {
     selectedClasses.value = [...(classesConfig.value.default_classes || [])]
   }
 
-  function clearSelectedClasses() {
+  function clearSelectedClasses(): void {
     selectedClasses.value = []
   }
 
-  async function uploadVideoFile(file) {
+  async function uploadVideoFile(file: File): Promise<boolean> {
     uploadError.value = null
     const check = validateVideoFile(file)
     if (!check.ok) {
@@ -334,7 +348,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function loadDemo() {
+  async function loadDemo(): Promise<boolean> {
     uploadError.value = null
     loadingDemo.value = true
     try {
@@ -352,7 +366,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function startAnalysis() {
+  async function startAnalysis(): Promise<boolean> {
     jobError.value = null
     exportError.value = null
 
@@ -372,7 +386,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     const allClasses = (classesConfig.value.classes || []).map((item) => item.key)
     const classesToAnalyze = allClasses.length > 0 ? allClasses : [...selectedClasses.value]
 
-    const payload = {
+    const payload: CreateJobPayload = {
       video_id: currentVideo.value.id,
       classes: classesToAnalyze,
       confidence: Number(confidence.value),
@@ -409,7 +423,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function selectJob(jobId) {
+  async function selectJob(jobId: string): Promise<void> {
     if (!jobId) return
     stopPolling()
     selectedJobId.value = jobId
@@ -433,7 +447,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function removeJob(jobId) {
+  async function removeJob(jobId: string): Promise<boolean> {
     if (!jobId) return false
     deletingJobId.value = jobId
     jobsError.value = null
@@ -446,8 +460,9 @@ export const useAnalyticsStore = defineStore('analytics', () => {
         stopPolling()
         selectedJobId.value = null
         currentJob.value = null
-        if (jobs.value.length > 0) {
-          await selectJob(jobs.value[0].id)
+        const firstRemaining = jobs.value[0]
+        if (firstRemaining) {
+          await selectJob(firstRemaining.id)
         } else {
           activeTab.value = 'setup'
         }
@@ -461,7 +476,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  async function exportJob(jobId, format) {
+  async function exportJob(jobId: string, format: ExportFormat): Promise<void> {
     if (!jobId) return
     exportError.value = null
     exportingFormat.value = format
@@ -477,7 +492,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   }
 
-  function openSetup() {
+  function openSetup(): void {
     activeTab.value = 'setup'
   }
 

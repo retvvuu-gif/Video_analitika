@@ -90,7 +90,7 @@
 }
 ```
 
-### 2.2 Конфигурация темы и дефолтов Vuetify 3 (`app/plugins/vuetify.js`)
+### 2.2 Конфигурация темы и дефолтов Vuetify 3 (`app/plugins/vuetify.ts`)
 
 ```js
 const minimalAnalyticsTheme = {
@@ -136,7 +136,7 @@ const minimalAnalyticsTheme = {
 - **Основной (заголовки, UI, KPI):** `Manrope` (`400, 500, 600, 700, 800`) — чистый геометрический гротеск с качественной кириллицей и табличными цифрами.
 - **Моноширинный (номера секций `01`, координаты `[0..1]`, FPS, Track ID, таймкоды):** `JetBrains Mono` (`400, 500, 600`).
 
-Подключение в `frontend/nuxt.config.js` (`app.head.link`):
+Подключение в `frontend/nuxt.config.ts` (`app.head.link`):
 ```js
 link: [
   { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
@@ -280,8 +280,8 @@ link: [
 
 ## 6. Чеклист внедрения для Frontend Developer
 
-1. `frontend/nuxt.config.js` — подключить Google Fonts (`Manrope` + `JetBrains Mono`) в `app.head.link`.
-2. `frontend/app/plugins/vuetify.js` — заменить `lightAnalyticsTheme` на `minimalAnalyticsTheme`, добавить `accent: '#0F766E'`, выставить `rounded: 'pill'` для `VBtn`/`VChip` и `elevation: 0`.
+1. `frontend/nuxt.config.ts` — подключить Google Fonts (`Manrope` + `JetBrains Mono`) в `app.head.link`.
+2. `frontend/app/plugins/vuetify.ts` — заменить `lightAnalyticsTheme` на `minimalAnalyticsTheme`, добавить `accent: '#0F766E'`, выставить `rounded: 'pill'` для `VBtn`/`VChip` и `elevation: 0`.
 3. `frontend/app/assets/styles/main.css` — добавить `:root`-токены, переопределить `.analytics-card`, `.kpi-card`, `.sticky-launch-bar`, `.status-chip--success`, `.job-list-item--active`, добавить классы `.section-index` (нумерация `01/02/03`) и `.segmented-pill`.
 4. `frontend/app/app.vue` — перевести шапку на матовое стекло, оформить сегментированный pill-переключатель вкладок и стеклянную липкую панель запуска.
 5. `frontend/app/components/VideoUploadPanel.vue` и `RoiCanvasEditor.vue` — заменить цветные кружки шагов на моноширинные индексы `01/02/03`, перевести слайдер/свитч на `accent`, обновить цвета оверлея Canvas (`#0D9488`, тёмно-стеклянный бейдж).

@@ -1,23 +1,45 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnalyticsStore } from '~/stores/analytics'
+import type { NormalizedPoint, RoiMode } from '~/types/analytics'
 import { clampNormalized } from '~/utils/formatters'
+
+interface PointPx {
+  x: number
+  y: number
+}
+
+interface CanvasMetrics {
+  canvas: HTMLCanvasElement
+  cssWidth: number
+  cssHeight: number
+  dpr: number
+}
+
+interface PointerPos {
+  px: number
+  py: number
+  width: number
+  height: number
+  x: number
+  y: number
+}
 
 const store = useAnalyticsStore()
 
-const canvasRef = ref(null)
-const containerRef = ref(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+const containerRef = ref<HTMLDivElement | null>(null)
 
-const imageObj = ref(null)
-const imageLoading = ref(false)
-const imageError = ref(null)
-const hoverPoint = ref(null)
-const dragIndex = ref(-1)
-const naturalSize = ref({ width: 1280, height: 720 })
+const imageObj = ref<HTMLImageElement | null>(null)
+const imageLoading = ref<boolean>(false)
+const imageError = ref<string | null>(null)
+const hoverPoint = ref<NormalizedPoint | null>(null)
+const dragIndex = ref<number>(-1)
+const naturalSize = ref<{ width: number; height: number }>({ width: 1280, height: 720 })
 
-let resizeObserver = null
+let resizeObserver: ResizeObserver | null = null
 
-const canvasStatusBadge = computed(() => {
+const canvasStatusBadge = computed<string>(() => {
   if (store.roiMode === 'line') {
     return `Линия · ${store.roiPoints.length}/2`
   }
@@ -27,7 +49,11 @@ const canvasStatusBadge = computed(() => {
   return ''
 })
 
-function loadPreviewImage(url) {
+function handleModeChange(mode: RoiMode): void {
+  store.setRoiMode(mode)
+}
+
+function loadPreviewImage(url: string): void {
   imageError.value = null
   if (!url) {
     imageObj.value = null
@@ -55,7 +81,7 @@ function loadPreviewImage(url) {
   img.src = url
 }
 
-function getCanvasMetrics() {
+function getCanvasMetrics(): CanvasMetrics | null {
   const canvas = canvasRef.value
   const container = containerRef.value
   if (!canvas || !container) return null
@@ -68,7 +94,7 @@ function getCanvasMetrics() {
   return { canvas, cssWidth, cssHeight, dpr }
 }
 
-function drawCanvas() {
+function drawCanvas(): void {
   const metrics = getCanvasMetrics()
   if (!metrics) return
   const { canvas, cssWidth, cssHeight, dpr } = metrics
@@ -94,7 +120,7 @@ function drawCanvas() {
     ctx.fillRect(0, 0, cssWidth, cssHeight)
   }
 
-  const pts = store.roiPoints.map((pt) => ({
+  const pts: PointPx[] = store.roiPoints.map((pt) => ({
     x: pt.x * cssWidth,
     y: pt.y * cssHeight,
   }))
@@ -108,7 +134,13 @@ function drawCanvas() {
   ctx.restore()
 }
 
-function drawPointMarker(ctx, x, y, index, highlight = false) {
+function drawPointMarker(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  index: number,
+  highlight = false
+): void {
   ctx.save()
   ctx.beginPath()
   ctx.arc(x, y, highlight ? 11 : 9, 0, Math.PI * 2)
@@ -126,7 +158,7 @@ function drawPointMarker(ctx, x, y, index, highlight = false) {
   ctx.restore()
 }
 
-function drawBadge(ctx, text, x, y) {
+function drawBadge(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
   if (!text) return
   ctx.save()
   ctx.font = '600 13px Manrope, "Segoe UI", sans-serif'
@@ -153,8 +185,14 @@ function drawBadge(ctx, text, x, y) {
   ctx.restore()
 }
 
-function drawLineOverlay(ctx, pts, cssWidth, cssHeight) {
+function drawLineOverlay(
+  ctx: CanvasRenderingContext2D,
+  pts: PointPx[],
+  cssWidth: number,
+  cssHeight: number
+): void {
   const first = pts[0]
+  if (!first) return
   const second = pts.length >= 2 ? pts[1] : null
 
   if (!second && hoverPoint.value) {
@@ -211,14 +249,22 @@ function drawLineOverlay(ctx, pts, cssWidth, cssHeight) {
   pts.forEach((pt, idx) => drawPointMarker(ctx, pt.x, pt.y, idx))
 }
 
-function drawZoneOverlay(ctx, pts, cssWidth, cssHeight) {
+function drawZoneOverlay(
+  ctx: CanvasRenderingContext2D,
+  pts: PointPx[],
+  cssWidth: number,
+  cssHeight: number
+): void {
+  const first = pts[0]
+  if (!first) return
   const isClosed = store.roiClosed || pts.length >= 12
 
   ctx.save()
   ctx.beginPath()
-  ctx.moveTo(pts[0].x, pts[0].y)
+  ctx.moveTo(first.x, first.y)
   for (let i = 1; i < pts.length; i += 1) {
-    ctx.lineTo(pts[i].x, pts[i].y)
+    const pt = pts[i]
+    if (pt) ctx.lineTo(pt.x, pt.y)
   }
   if (isClosed && pts.length >= 3) {
     ctx.closePath()
@@ -238,24 +284,26 @@ function drawZoneOverlay(ctx, pts, cssWidth, cssHeight) {
 
   if (!isClosed && hoverPoint.value && pts.length < 12) {
     const last = pts[pts.length - 1]
-    const hx = hoverPoint.value.x * cssWidth
-    const hy = hoverPoint.value.y * cssHeight
-    ctx.save()
-    ctx.setLineDash([6, 6])
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(last.x, last.y)
-    ctx.lineTo(hx, hy)
-    ctx.stroke()
-    ctx.restore()
+    if (last) {
+      const hx = hoverPoint.value.x * cssWidth
+      const hy = hoverPoint.value.y * cssHeight
+      ctx.save()
+      ctx.setLineDash([6, 6])
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(last.x, last.y)
+      ctx.lineTo(hx, hy)
+      ctx.stroke()
+      ctx.restore()
+    }
   }
 
   let highlightFirst = false
   if (!isClosed && pts.length >= 3 && hoverPoint.value) {
     const hx = hoverPoint.value.x * cssWidth
     const hy = hoverPoint.value.y * cssHeight
-    if (Math.hypot(hx - pts[0].x, hy - pts[0].y) <= 16) {
+    if (Math.hypot(hx - first.x, hy - first.y) <= 16) {
       highlightFirst = true
     }
   }
@@ -269,7 +317,7 @@ function drawZoneOverlay(ctx, pts, cssWidth, cssHeight) {
   pts.forEach((pt, idx) => drawPointMarker(ctx, pt.x, pt.y, idx, idx === 0 && highlightFirst))
 }
 
-function getPointerNormalized(event) {
+function getPointerNormalized(event: PointerEvent): PointerPos | null {
   const canvas = canvasRef.value
   if (!canvas) return null
   const rect = canvas.getBoundingClientRect()
@@ -286,9 +334,10 @@ function getPointerNormalized(event) {
   }
 }
 
-function findHitPointIndex(px, py, width, height) {
+function findHitPointIndex(px: number, py: number, width: number, height: number): number {
   for (let i = 0; i < store.roiPoints.length; i += 1) {
     const pt = store.roiPoints[i]
+    if (!pt) continue
     const dist = Math.hypot(pt.x * width - px, pt.y * height - py)
     if (dist <= 15) {
       return i
@@ -297,7 +346,7 @@ function findHitPointIndex(px, py, width, height) {
   return -1
 }
 
-function onPointerDown(event) {
+function onPointerDown(event: PointerEvent): void {
   if (store.roiMode === 'none' || !imageObj.value) return
   const pos = getPointerNormalized(event)
   if (!pos) return
@@ -333,7 +382,7 @@ function onPointerDown(event) {
   }
 }
 
-function onPointerMove(event) {
+function onPointerMove(event: PointerEvent): void {
   if (store.roiMode === 'none' || !imageObj.value) return
   const pos = getPointerNormalized(event)
   if (!pos) return
@@ -350,27 +399,27 @@ function onPointerMove(event) {
   }
 }
 
-function onPointerUp(event) {
+function onPointerUp(event: PointerEvent): void {
   if (dragIndex.value >= 0) {
     dragIndex.value = -1
     canvasRef.value?.releasePointerCapture?.(event.pointerId)
   }
 }
 
-function onPointerLeave() {
+function onPointerLeave(): void {
   hoverPoint.value = null
   if (dragIndex.value < 0) {
     drawCanvas()
   }
 }
 
-function undoLastPoint() {
+function undoLastPoint(): void {
   if (store.roiPoints.length === 0) return
   const next = store.roiPoints.slice(0, -1)
   store.setRoiPoints(next, false)
 }
 
-function closePolygon() {
+function closePolygon(): void {
   if (store.roiMode === 'zone' && store.roiPoints.length >= 3) {
     store.setRoiPoints([...store.roiPoints], true)
   }
@@ -421,7 +470,7 @@ onBeforeUnmount(() => {
         mandatory
         density="compact"
         class="segmented-pill"
-        @update:model-value="store.setRoiMode($event)"
+        @update:model-value="handleModeChange($event as RoiMode)"
       >
         <v-btn value="none" size="small">Нет</v-btn>
         <v-btn value="line" size="small">Линия</v-btn>

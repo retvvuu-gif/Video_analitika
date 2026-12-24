@@ -1,8 +1,8 @@
-import { createVuetify } from 'vuetify'
+import { createVuetify, type ThemeDefinition } from 'vuetify'
 import { aliases, mdi } from 'vuetify/iconsets/mdi'
 import { ru } from 'vuetify/locale'
 
-const minimalAnalyticsTheme = {
+const minimalAnalyticsTheme: ThemeDefinition = {
   dark: false,
   colors: {
     background: '#F2F3F4',
